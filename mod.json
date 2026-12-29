@@ -1,0 +1,17 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091",
+		"android": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091"
+	},
+	"id": "gaminggreg.trigger-indicator",
+	"name": "Trigger Indicator",
+	"version": "v1.0.0",
+	"developer": "gaminggreg",
+	"description": "Mod that shows lines from triggers to objects/other triggers affected by them, similar to what BetterEdit had",
+	"dependencies": {
+		"geode.node-ids": ">=v1.23.3"
+	}
+}
