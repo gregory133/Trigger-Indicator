@@ -10,13 +10,39 @@ using namespace geode::prelude;
 using namespace std;
 using namespace constants;
 
+std::string getObjectInfo(GameObject* obj){
+
+    int OID = obj->m_objectID;  // object type
+    float x = obj->getPositionX();
+    float y = obj->getPositionY();
+
+    return fmt::format("ID {} at ({}, {})", OID, x, y);
+
+}
+
+struct Link{
+    Ref<GameObject> source;
+    Ref<GameObject> dest;
+    LinkType linkType;
+
+    std::string toString() const {
+        return fmt::format("{} -> {} (type {})",
+            getObjectInfo(source), getObjectInfo(dest),
+            static_cast<int>(linkType));
+    }
+
+    friend std::string format_as(Link const& link) {
+        return link.toString();
+    }
+};
+
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     struct Fields {
+        vector<Link> links; 
         Ref<CCDrawNode> draw;
-        Ref<GameObject> a;
-        Ref<GameObject> b;
     };
+    
 
     bool init(GJGameLevel* level, bool noUI) {
         if (!LevelEditorLayer::init(level, noUI)) return false;
@@ -58,6 +84,33 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return true;
     }
 
+    void drawLinks(std::vector<Link> const& links) {
+
+        if (!m_fields->draw) {
+            m_fields->draw = CCDrawNode::create();
+            m_fields->draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
+            m_objectLayer->addChild(m_fields->draw, 1000);
+        }
+
+        m_fields->draw->clear();
+
+        float pixelsPerUnit = CCEGLView::get()->getScaleY() * m_objectLayer->getScale();
+
+        for (auto const& link : links) {
+            if (!link.source || !link.dest) continue;
+
+            // if (!m_objects->containsObject(link.source) ||
+            //     !m_objects->containsObject(link.dest)) continue;
+
+            m_fields->draw->drawSegment(
+                link.source->getPosition(),
+                link.dest->getPosition(),
+                0.5f / pixelsPerUnit,
+                LINKTYPE_TO_COLOR_DICT.at(link.linkType)
+            );
+        }
+}
+
     /** given a vector of game objects, returns a vector pretty printing
     each object */
     vector<std::string> gameObjectVectorToString(vector<GameObject*> vec){
@@ -65,42 +118,14 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         std::transform(
             vec.begin(), vec.end(),
             info.begin(),
-            [this](GameObject* obj) { return this->getObjectInfo(obj);  }
+            [](GameObject* obj) { return getObjectInfo(obj);  }
         );
 
         return info;
     }
 
-    std::string getObjectInfo(GameObject* obj){
+    
 
-        int OID = obj->m_objectID;  // object type
-        float x = obj->getPositionX();
-        float y = obj->getPositionY();
-
-        return fmt::format("ID {} at ({}, {})", OID, x, y);
-
-    }
-
-    void updateLine(float dt) {
-        auto draw = m_fields->draw;
-        draw->clear();
-
-        GameObject* a = m_fields->a;
-        GameObject* b = m_fields->b;
-
-        // don't draw if either is unset or deleted
-        if (!a || !b) return;
-        if (!m_objects->containsObject(a) || !m_objects->containsObject(b)) return;
-
-        float pixelsPerUnit = CCEGLView::get()->getScaleY() * m_objectLayer->getScale();
-
-        draw->drawSegment(
-            a->getPosition(),
-            b->getPosition(),
-            0.5f / pixelsPerUnit,
-            {1.f, 0.f, 0.f, 1.f}
-        );
-    }
 
     vector<int> getGroupIDs(GameObject* obj){
 
@@ -177,11 +202,35 @@ class $modify(MyEditorUI, EditorUI) {
         auto selected = this->getSelectedObjects();
         if (!selected) return;
 
-        log::info("{} selected", selected->count());
+        log::info("{} objects selected", selected->count());
+
+        processSelectedObjects(selected);
+        
+    }
+
+    void processSelectedObjects(CCArray* selected){
+
+        auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);   
+        editor->m_fields->links.clear(); 
 
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
-            log::info("ID {} at ({}, {})",
-                obj->m_objectID, obj->getPositionX(), obj->getPositionY());
+            log::info("{}", getObjectInfo(obj));
+            int OID = obj->m_objectID;
+
+            if (OID == OBJ_IDS_DICT.at("move"))
+            {
+                int targetGID = editor->inspectMoveTrigger(obj);
+                auto affectedObjs = editor->getObjectsInGroup(targetGID);
+
+                for (auto affectedObj : affectedObjs)
+                {
+                    Link link = {obj, affectedObj, LinkType::move};
+                    editor->m_fields->links.push_back(link);
+                }   
+            }
         }
+        
+        editor->drawLinks(editor->m_fields->links);
+        // log::info("{}", editor->m_fields->links);
     }
 };

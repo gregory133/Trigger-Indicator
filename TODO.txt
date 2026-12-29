@@ -1,3 +1,3 @@
-test if move trigger inspection and group id grabbing is correct
-add a function to return all objects belonging to a given group id
-add a field member variable dictionary that maps every trigger to every object it affects
+grab the union of all group ids of objects selected and find which triggers affect them
+add similar logic to move trigger for the other kinds of triggers
+test for bugs
