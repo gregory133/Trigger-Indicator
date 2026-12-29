@@ -13,5 +13,8 @@
 	"description": "Mod that shows lines from triggers to objects/other triggers affected by them, similar to what BetterEdit had",
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
+	},
+	"resources": {
+		"files": ["src/json/*.json"]
 	}
 }
