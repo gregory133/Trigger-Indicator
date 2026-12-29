@@ -1,9 +1,17 @@
 #include <Geode/Geode.hpp>
+#include <Geode/modify/EditorUI.hpp>
 #include <Geode/modify/LevelEditorLayer.hpp>
+#include <vector>
+#include <string>
+#include <algorithm>
+#include "Constants.hpp"
 
 using namespace geode::prelude;
+using namespace std;
+using namespace constants;
 
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
+
     struct Fields {
         Ref<CCDrawNode> draw;
         Ref<GameObject> a;
@@ -13,21 +21,65 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     bool init(GJGameLevel* level, bool noUI) {
         if (!LevelEditorLayer::init(level, noUI)) return false;
 
-        m_fields->draw = CCDrawNode::create();
-        m_fields->draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
-        m_objectLayer->addChild(m_fields->draw, 1000);
+        // auto moveTriggers = getObjectsOfObjectID(OBJ_IDS_DICT.at("move"));
+        
+        // for (auto obj : moveTriggers){
+        //     log::info("{}", getObjectInfo(obj));
+        // }
 
-        // connect the first two objects
-        if (m_objects->count() >= 2) {
-            m_fields->a = static_cast<GameObject*>(m_objects->objectAtIndex(0));
-            m_fields->b = static_cast<GameObject*>(m_objects->objectAtIndex(1));
-        }
 
-        this->schedule(schedule_selector(MyLevelEditorLayer::updateLine));
+        // for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+        //     auto pos = obj->getPosition();
+        //     // log::info("ID {} ({},{})", obj->m_objectID, pos.x, pos.y);
+        //     log::info("Object {} : {}", getObjectInfo(obj), getGroupIDs(obj));
+        // }
+
+        // for (int gid=1; gid<10; gid++)
+        // {
+        //     log::info("objects in group id {}: {}", gid, 
+        //         gameObjectVectorToString(getObjectsInGroup(gid)));
+        // }
+        
+
+        // log::info("move trigger id: {}", OBJ_IDS_DICT.at("move"));
+        
+        // m_fields->draw = CCDrawNode::create();
+        // m_fields->draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
+        // m_objectLayer->addChild(m_fields->draw, 1000);
+
+        // // connect the first two objects
+        // if (m_objects->count() >= 2) {
+        //     m_fields->a = static_cast<GameObject*>(m_objects->objectAtIndex(0));
+        //     m_fields->b = static_cast<GameObject*>(m_objects->objectAtIndex(1));
+        // }
+
+        // this->schedule(schedule_selector(MyLevelEditorLayer::updateLine));
 
         return true;
     }
 
+    /** given a vector of game objects, returns a vector pretty printing
+    each object */
+    vector<std::string> gameObjectVectorToString(vector<GameObject*> vec){
+        std::vector<std::string> info(vec.size());
+        std::transform(
+            vec.begin(), vec.end(),
+            info.begin(),
+            [this](GameObject* obj) { return this->getObjectInfo(obj);  }
+        );
+
+        return info;
+    }
+
+    std::string getObjectInfo(GameObject* obj){
+
+        int OID = obj->m_objectID;  // object type
+        float x = obj->getPositionX();
+        float y = obj->getPositionY();
+
+        return fmt::format("ID {} at ({}, {})", OID, x, y);
+
+    }
 
     void updateLine(float dt) {
         auto draw = m_fields->draw;
@@ -48,5 +100,88 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             0.5f / pixelsPerUnit,
             {1.f, 0.f, 0.f, 1.f}
         );
+    }
+
+    vector<int> getGroupIDs(GameObject* obj){
+
+        vector<int> groups;
+
+        if (!obj->m_groups) {
+            return groups;
+        }
+
+        for (int i = 0; i < obj->m_groupCount; i++) {
+            int group = obj->m_groups->at(i);
+            groups.push_back(group);
+        }
+        return groups;
+    }
+
+    vector<GameObject*> getObjectsOfObjectID(int OID){
+
+        vector<GameObject*> result;
+
+        auto editor = LevelEditorLayer::get();
+        if (!editor) return result;
+
+        for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
+            if (obj->m_objectID == OID) {
+                result.push_back(obj);
+            }
+        }
+
+        return result;
+
+    }
+
+    /** Returns the target group ID of the move trigger */
+    int inspectMoveTrigger(GameObject* obj) {
+        
+        if (obj->m_objectID != OBJ_IDS_DICT.at("move")) return 0;
+
+        auto trigger = typeinfo_cast<EffectGameObject*>(obj);
+        if (!trigger) return 0;
+
+        int targetGID = trigger->m_targetGroupID;
+        return targetGID;
+    }
+
+    /** returns a vector of objects belonging to the given groupID */
+    vector<GameObject*> getObjectsInGroup(int GID) {
+
+        vector<GameObject*> result;
+
+        auto editor = LevelEditorLayer::get();
+        if (!editor || GID <= 0) return result;
+
+        auto group = editor->getGroup(GID);
+        if (!group) return result;
+
+        result.reserve(group->count());
+
+        for (auto obj : CCArrayExt<GameObject*>(group)) {
+            result.push_back(obj);
+        }
+
+        return result;
+    }
+
+};
+
+class $modify(MyEditorUI, EditorUI) {
+
+    void updateButtons() {
+
+        EditorUI::updateButtons();
+
+        auto selected = this->getSelectedObjects();
+        if (!selected) return;
+
+        log::info("{} selected", selected->count());
+
+        for (auto obj : CCArrayExt<GameObject*>(selected)) {
+            log::info("ID {} at ({}, {})",
+                obj->m_objectID, obj->getPositionX(), obj->getPositionY());
+        }
     }
 };

@@ -1,0 +1,3 @@
+test if move trigger inspection and group id grabbing is correct
+add a function to return all objects belonging to a given group id
+add a field member variable dictionary that maps every trigger to every object it affects
