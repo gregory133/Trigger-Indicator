@@ -1,3 +1,7 @@
-grab the union of all group ids of objects selected and find which triggers affect them
 add similar logic to move trigger for the other kinds of triggers
+adv random trigger has a properties corresponding to a list of groups
+fine tune colors (eg toggle trigger switches between red and green)
+decide if gradient trigger should be added
+same for stop area trigger etc
+add support for other kinds of ids (item id etc)
 test for bugs

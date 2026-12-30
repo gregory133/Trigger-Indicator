@@ -135,6 +135,90 @@ namespace constants {
         move
     };
 
+
+    const cocos2d::ccColor4F RED = {1.f, 0.f, 0.f, 1.f};
+    const cocos2d::ccColor4F CYAN = {0.f, 1.f, 1.f, 1.f};
+    const cocos2d::ccColor4F YELLOW = {1.f, 1.f, 0.f, 1.f};
+    const cocos2d::ccColor4F PINK = {1.f, 1.f, 0.f, 1.f};
+    const cocos2d::ccColor4F GREEN = {0.f, 1.f, 0.f, 1.f};
+    const cocos2d::ccColor4F WHITE = {1.f, 1.f, 1.f, 1.f}; 
+    const cocos2d::ccColor4F PURPLE = {0.5f, 0.5f, 1.f, 1.f};
+    const cocos2d::ccColor4F CRIMSON = {1.f, 0.5f, 0.5f, 1.f};
+    const cocos2d::ccColor4F TANGERINE = {1.f, 1.f, 0.5f, 1.f};
+    const cocos2d::ccColor4F COBALT = {0.f, 0.f, 0.5f, 1.f};
+    const cocos2d::ccColor4F LIGHT_PINK = {1.f, 0.5f, 1.f, 1.f}; 
+    const cocos2d::ccColor4F GARNET = {0.5f, 0.f, 0.f, 1.f};
+    const cocos2d::ccColor4F ORANGE = {1.f, 0.75f, 0.f, 1.f};
+
+    inline const unordered_map<std::string, cocos2d::ccColor4F> TRIGGER_COLORS = {
+
+        {"BlueTeleportal", CYAN},
+        {"PulseTrigger", YELLOW},
+        {"AlphaTrigger", CYAN},
+        {"MoveTrigger", PINK},
+        {"ToggleTrigger", GREEN},
+        {"SpawnTrigger", GREEN},
+        {"Collectible", GREEN},
+        {"RotateTrigger", PURPLE},
+        {"FollowTrigger", CRIMSON},
+        {"AnimateTrigger", GREEN},
+        {"TouchTrigger", GREEN},
+        {"CountTrigger", LIGHT_PINK},
+        {"StopTrigger", RED},
+        {"InstantCountTrigger", LIGHT_PINK},
+        {"OnDeathTrigger", GREEN},
+        {"FollowPlayerYTrigger", YELLOW},
+        {"CollisionTrigger", PURPLE},
+        {"PickupTrigger", ORANGE},
+        {"RandomTrigger", GREEN},
+        {"CameraEdgeTrigger", CYAN},
+        {"CheckpointTrigger", GREEN},
+        {"ScaleTrigger", CYAN},
+        {"AdvancedRandomTrigger", GREEN},
+        {"ShockwaveShaderTrigger", WHITE},
+        {"ShockLineShaderTrigger", WHITE},
+        {"LensCircleShaderTrigger", WHITE},
+        {"RadialBlurShaderTrigger", WHITE},
+        {"MotionBlurShaderTrigger", WHITE},
+        {"BulgeShaderTrigger", WHITE},
+        {"AreaMoveTrigger", PINK},
+        {"AreaRotateTrigger", PURPLE},
+        {"AreaScaleTrigger", CYAN},
+        {"AreaFadeTrigger", CYAN},
+        {"AreaTintTrigger", YELLOW},
+        {"EditAreaMoveTrigger", PINK},
+        {"EditAreaRotateTrigger", PURPLE},
+        {"EditAreaScaleTrigger", CYAN},
+        {"EditAreaFadeTrigger", CYAN},
+        {"EditAreaTintTrigger", YELLOW},
+        {"AdvancedFollowTrigger", CRIMSON},
+        {"TeleportTrigger", WHITE},
+        {"StopAreaTrigger", RED},
+        {"TeleportOrb", WHITE},
+        {"KeyframeObject", WHITE},
+        {"KeyframeAnimTrigger", GREEN},
+        {"EndTrigger", GREEN},
+        {"EditSFXTrigger", WHITE},
+        {"EventTrigger", GREEN},
+        {"EditSongTrigger", WHITE},
+        {"SequenceTrigger", GREEN},
+        {"SpawnParticleTrigger", GREEN},
+        {"InstantCollisionTrigger", GREEN},
+        {"UITrigger", WHITE},
+        {"TimeTrigger", GREEN},
+        {"TimeEventTrigger", GREEN},
+        {"TimeControlTrigger", WHITE},
+        {"ResetTrigger", ORANGE},
+        {"ItemEditTrigger", CYAN},
+        {"ItemCompareTrigger", PURPLE},
+        {"CollisionStateBlock", GREEN},
+        {"ItemPersistenceTrigger", YELLOW},
+        {"ToggleBlock", GREEN},
+        {"EditAdvancedFollowTrigger", CRIMSON},
+        {"RetargetAdvancedFollowTrigger", CRIMSON},
+        {"PercentTrigger", WHITE},
+    };
+
     inline const unordered_map<LinkType, cocos2d::ccColor4F> LINKTYPE_TO_COLOR_DICT = {
         {move, {1.f, 0.f, 1.f, 1.f}}
     };
