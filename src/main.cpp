@@ -51,11 +51,20 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     struct Fields {
         vector<Link> links; 
         Ref<CCDrawNode> draw;
+        unordered_map<GameObject*, Ref<CCNode>> circles;
+        int lastCount = -1;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
         if (!LevelEditorLayer::init(level, noUI)) return false;
 
+        auto allObj = getAllObjects();
+
+        for (auto obj : allObj){
+            addCircle(obj);
+        }
+
+        this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
     }
 
@@ -117,6 +126,93 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 lineThicknessSettings*(0.5f / pixelsPerUnit),
                 TRIGGER_COLORS.at(link.triggerName)
             );
+        }
+    }
+
+    void removeDeadCircles() {
+        int count = m_objects->count();
+        if (count == m_fields->lastCount) return;  // nothing added or removed
+        m_fields->lastCount = count;
+
+        std::unordered_set<GameObject*> present;
+        for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+            present.insert(obj);
+        }
+
+        std::erase_if(m_fields->circles, [&](auto& pair) {
+            if (present.contains(pair.first)) return false;
+            pair.second->removeFromParent();
+            return true;
+        });
+    }
+
+    /** adds a circle next to the given gameObject */
+    void addCircle(GameObject* obj) {
+
+        if (!obj || m_fields->circles.contains(obj)) return;
+
+        auto holder = CCNode::create();
+        auto circle = CCDrawNode::create();
+        circle->drawCircle({10.f, -5.f}, 3.f, WHITE, 0.5f, BLACK, 10);
+
+        holder->addChild(circle);
+
+        m_objectLayer->addChild(holder, 1000);
+        m_fields->circles[obj] = holder;
+    }
+
+    bool needsCircle(GameObject* obj) {
+        for (auto const& [name, id] : OBJ_IDS_DICT) {
+            if (obj->m_objectID == id) return true;
+        }
+        return false;
+    }
+
+    bool isObjectTrigger(GameObject* obj, matjson::Value const& ID_TO_TRIGGER_NAME_DICT){
+
+        auto OID = obj->m_objectID;
+        auto OID_key = to_string(OID);
+
+        return ID_TO_TRIGGER_NAME_DICT.contains(OID_key);
+    }
+
+    void syncCircles() {
+        int count = m_objects->count();
+        if (count == m_fields->lastCount) return;
+        m_fields->lastCount = count;
+
+        auto& dictionaries = parseFlatSchemaJSON();
+        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
+        std::unordered_set<GameObject*> found;
+        for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+            if (!this->isObjectTrigger(obj, ID_TO_TRIGGER_NAME_DICT)) continue;
+
+            found.insert(obj);
+            this->addCircle(obj);  // does nothing if it already has one
+        }
+
+        std::erase_if(m_fields->circles, [&](auto& pair) {
+            if (found.contains(pair.first)) return false;
+            pair.second->removeFromParent();
+            return true;
+        });
+    }
+
+    void updateCircles(float) {
+
+        // this->removeDeadCircles();
+        this->syncCircles();
+
+        for (auto& [obj, node] : m_fields->circles) {
+            node->setPosition(obj->getPosition());
+            node->setRotationX(obj->getRotationX());
+            node->setRotationY(obj->getRotationY());
+            node->setScaleX(obj->getScaleX());
+            node->setScaleY(obj->getScaleY());
+            node->setSkewX(obj->getSkewX());
+            node->setSkewY(obj->getSkewY());
         }
     }
 
@@ -212,7 +308,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         return result;
     }
-    
 
 };
 
@@ -294,14 +389,7 @@ class $modify(MyEditorUI, EditorUI) {
         // log::info("affected IDs: {}", affectedIDs);
         return affectedIDs;
     }
-    
-    bool isObjectTrigger(GameObject* obj, matjson::Value const& ID_TO_TRIGGER_NAME_DICT){
 
-        auto OID = obj->m_objectID;
-        auto OID_key = to_string(OID);
-
-        return ID_TO_TRIGGER_NAME_DICT.contains(OID_key);
-    }
 
     /** adds a link from a given trigger to all objects it affects */
     void processTrigger(GameObject* obj, MyLevelEditorLayer* editor,
@@ -347,7 +435,7 @@ class $modify(MyEditorUI, EditorUI) {
 
             selectedSet.insert(obj);
 
-            if (isObjectTrigger(obj, ID_TO_TRIGGER_NAME_DICT)){
+            if (editor->isObjectTrigger(obj, ID_TO_TRIGGER_NAME_DICT)){
                 processTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT);
             }
             
@@ -360,7 +448,7 @@ class $modify(MyEditorUI, EditorUI) {
         
         // scan every object and if the object is a trigger, link all objects affected by it
         for (auto obj : editor->getAllObjects()){
-            if (isObjectTrigger(obj, ID_TO_TRIGGER_NAME_DICT)){
+            if (editor->isObjectTrigger(obj, ID_TO_TRIGGER_NAME_DICT)){
 
                 auto OID = obj->m_objectID;
                 auto OID_key = to_string(OID);

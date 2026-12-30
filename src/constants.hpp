@@ -136,6 +136,7 @@ namespace constants {
     };
 
 
+    const cocos2d::ccColor4F BLACK = {0.f, 0.f, 0.f, 1.f};
     const cocos2d::ccColor4F RED = {1.f, 0.f, 0.f, 1.f};
     const cocos2d::ccColor4F CYAN = {0.f, 1.f, 1.f, 1.f};
     const cocos2d::ccColor4F YELLOW = {1.f, 1.f, 0.f, 1.f};

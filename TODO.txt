@@ -5,6 +5,7 @@ decide if gradient trigger should be added
 same for stop area trigger etc
 add support for other kinds of ids (item id etc)
 test for bugs
+make the circle invarient to warp, scale and rotate
 
 -----------------
 settings idea:
