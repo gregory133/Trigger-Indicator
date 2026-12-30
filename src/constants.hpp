@@ -131,17 +131,27 @@ namespace constants {
         {3033, "keyframe anim"},
     };
 
-    enum LinkType{
-        move
-    };
 
+    const float PI = 3.141592f;
+    const int TRIGGER_RADIUS = 10.f;
+
+    const cocos2d::CCPoint LEFT_CIRCLE_POS = {-TRIGGER_RADIUS, -TRIGGER_RADIUS/2.f};
+    const cocos2d::CCPoint RIGHT_CIRCLE_POS = {TRIGGER_RADIUS, -TRIGGER_RADIUS/2.f};
+
+    const cocos2d::CCPoint RIGHT_UP_CIRCLE_POS = RIGHT_CIRCLE_POS + 
+        cocos2d::CCPoint(TRIGGER_RADIUS * (cos(PI / 6.f) - 1), 
+        TRIGGER_RADIUS * sin(PI / 6.f));
+
+    const cocos2d::CCPoint RIGHT_DOWN_CIRCLE_POS = RIGHT_CIRCLE_POS + 
+        cocos2d::CCPoint(TRIGGER_RADIUS * (cos(PI / 6.f) - 1), 
+        -TRIGGER_RADIUS * sin(PI / 6.f));
 
     const cocos2d::ccColor4F BLACK = {0.f, 0.f, 0.f, 1.f};
     const cocos2d::ccColor4F RED = {1.f, 0.f, 0.f, 1.f};
     const cocos2d::ccColor4F CYAN = {0.f, 1.f, 1.f, 1.f};
     const cocos2d::ccColor4F YELLOW = {1.f, 1.f, 0.f, 1.f};
-    const cocos2d::ccColor4F PINK = {1.f, 1.f, 0.f, 1.f};
-    const cocos2d::ccColor4F GREEN = {0.f, 1.f, 0.f, 1.f};
+    const cocos2d::ccColor4F PINK = {1.f, 0.f, 1.f, 1.f};
+    const cocos2d::ccColor4F GREEN = {0.f, 0.5f, 0.f, 1.f};
     const cocos2d::ccColor4F WHITE = {1.f, 1.f, 1.f, 1.f}; 
     const cocos2d::ccColor4F PURPLE = {0.5f, 0.5f, 1.f, 1.f};
     const cocos2d::ccColor4F CRIMSON = {1.f, 0.5f, 0.5f, 1.f};
@@ -220,16 +230,16 @@ namespace constants {
         {"PercentTrigger", WHITE},
     };
 
-    inline const unordered_map<LinkType, cocos2d::ccColor4F> LINKTYPE_TO_COLOR_DICT = {
-        {move, {1.f, 0.f, 1.f, 1.f}}
-    };
+    // inline const unordered_map<LinkType, cocos2d::ccColor4F> LINKTYPE_TO_COLOR_DICT = {
+    //     {move, {1.f, 0.f, 1.f, 1.f}}
+    // };
 
     struct FlatSchemaDictionaries {
-    matjson::Value ID_TO_TRIGGER_NAME_DICT;
-    matjson::Value TRIGGER_INFO_DICT;
-};
+        matjson::Value ID_TO_TRIGGER_NAME_DICT;
+        matjson::Value TRIGGER_INFO_DICT;
+    };
 
-    FlatSchemaDictionaries& parseFlatSchemaJSON() {
+    const FlatSchemaDictionaries& parseFlatSchemaJSON() {
 
         static FlatSchemaDictionaries result = [] {
             auto path = Mod::get()->getResourcesDir() / "flat_schema.json";

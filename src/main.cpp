@@ -34,6 +34,7 @@ struct Link{
     Ref<GameObject> source;
     Ref<GameObject> dest;
     std::string triggerName;
+    bool destIsTrigger = false;
 
     std::string toString() const {
         return fmt::format("{} -> {} (type {})",
@@ -113,17 +114,23 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         m_fields->draw->clear();
 
         float pixelsPerUnit = CCEGLView::get()->getScaleY() * m_objectLayer->getScale();
-
-
         int lineThicknessSettings = Mod::get()->getSettingValue<int>("line-thickness");
+        const float lineThicknessRegulator = 0.2f;
 
         for (auto const& link : links) {
             if (!link.source || !link.dest) continue;
 
+            log::info("{}", link.triggerName);
+
+            CCPoint toPos = link.destIsTrigger \
+                ? link.dest->getPosition() + LEFT_CIRCLE_POS 
+                : link.dest->getPosition();
+
             m_fields->draw->drawSegment(
-                link.source->getPosition(),
-                link.dest->getPosition(),
-                lineThicknessSettings*(0.5f / pixelsPerUnit),
+                link.source->getPosition() + RIGHT_CIRCLE_POS,
+                toPos,
+                // lineThicknessSettings*(0.5f / pixelsPerUnit),
+                lineThicknessSettings * lineThicknessRegulator,
                 TRIGGER_COLORS.at(link.triggerName)
             );
         }
@@ -147,13 +154,26 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
     /** adds a circle next to the given gameObject */
-    void addCircle(GameObject* obj) {
+    void addCircle(GameObject* obj, bool doubleOutputs=false) {
 
         if (!obj || m_fields->circles.contains(obj)) return;
 
         auto holder = CCNode::create();
         auto circle = CCDrawNode::create();
-        circle->drawCircle({10.f, -5.f}, 3.f, WHITE, 0.5f, BLACK, 10);
+
+        float CIRCLE_RADIUS = Mod::get()->getSettingValue<float>("interface-circle-radius");
+
+        // input circle
+        circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+
+
+        if (!doubleOutputs){
+            circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+        }
+        else{
+            circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+            circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+        }
 
         holder->addChild(circle);
 
@@ -207,12 +227,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         for (auto& [obj, node] : m_fields->circles) {
             node->setPosition(obj->getPosition());
-            node->setRotationX(obj->getRotationX());
-            node->setRotationY(obj->getRotationY());
-            node->setScaleX(obj->getScaleX());
-            node->setScaleY(obj->getScaleY());
-            node->setSkewX(obj->getSkewX());
-            node->setSkewY(obj->getSkewY());
+            // node->setRotationX(obj->getRotationX());
+            // node->setRotationY(obj->getRotationY());
+            // node->setScaleX(obj->getScaleX());
+            // node->setScaleY(obj->getScaleY());
+            // node->setSkewX(obj->getSkewX());
+            // node->setSkewY(obj->getSkewY());
         }
     }
 
@@ -411,7 +431,8 @@ class $modify(MyEditorUI, EditorUI) {
 
             for (auto affectedObj : affectedObjs)
             {
-                Link link = {obj, affectedObj, triggerName};
+                Link link = {obj, affectedObj, triggerName, 
+                    editor->isObjectTrigger(affectedObj, ID_TO_TRIGGER_NAME_DICT)};
                 editor->m_fields->links.push_back(link);
             }   
     
@@ -424,7 +445,7 @@ class $modify(MyEditorUI, EditorUI) {
         editor->m_fields->links.clear(); 
 
         auto& dictionaries = parseFlatSchemaJSON();
-        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+        // auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
         auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
         set<int> affectedGIDs;
@@ -468,7 +489,8 @@ class $modify(MyEditorUI, EditorUI) {
 
                             if (!selectedSet.contains(affectedObj)) continue;
 
-                            Link link = {obj, affectedObj, triggerName};
+                            Link link = {obj, affectedObj, triggerName,
+                            editor->isObjectTrigger(affectedObj, ID_TO_TRIGGER_NAME_DICT)};
                             editor->m_fields->links.push_back(link);
                         }
                     }
