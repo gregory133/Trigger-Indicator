@@ -6,15 +6,46 @@
 		"mac": "2.2091",
 		"ios": "2.2091"
 	},
-	"id": "gaminggreg.trigger-indicator",
-	"name": "Trigger Indicator",
+	"id": "gaminggreg.trigger-indicator-lines",
+	"name": "Trigger Indicator Lines",
 	"version": "v1.0.0",
 	"developer": "gaminggreg",
-	"description": "Mod that shows lines from triggers to objects/other triggers affected by them, similar to what BetterEdit had",
+	"description": "A mod that shows lines from triggers to objects/other triggers affected by them, similar to what BetterEdit had",
 	"dependencies": {
 		"geode.node-ids": ">=v1.23.3"
 	},
 	"resources": {
 		"files": ["src/json/*.json"]
+	},
+	"settings": {
+		
+        "enable": {
+            "name": "Show Trigger Lines",
+            "type": "bool",
+            "description": "Draw lines between triggers and the objects they affect.",
+            "default": true
+        },
+        "line-thickness": {
+            "name": "Line Thickness",
+            "description": "Thickness of indicator lines (in pixels).",
+            "type": "int",
+            "default": 5,
+            "min": 1,
+            "max": 20
+        },
+        "id-types-title": {
+        "type": "title",
+        "name": "ID types to display"
+        },
+        "show-move": {
+            "type": "bool",
+            "name": "Group ID",
+            "default": true
+        },
+        "show-rotate": {
+            "type": "bool",
+            "name": "Item ID",
+            "default": true
+        }
 	}
 }

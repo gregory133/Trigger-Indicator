@@ -5,3 +5,9 @@ decide if gradient trigger should be added
 same for stop area trigger etc
 add support for other kinds of ids (item id etc)
 test for bugs
+
+-----------------
+settings idea:
+activate/deactivate
+change line thickness
+checkboxes for group ids, item ids etc

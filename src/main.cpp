@@ -73,20 +73,27 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         for (size_t i = 0; i + 1 < parts.size(); i += 2) {
 
             if (!isNumeric(parts[i]) || !isNumeric(parts[i+1]))
-                continue;            
+                continue;   
 
-            int property =  stoi(parts[i]);
-            int value = stoi(parts[i+1]);
+            auto propertyResult = geode::utils::numFromString<int>(parts[i]);
+            auto valueResult = geode::utils::numFromString<int>(parts[i+1]);
+
+            if (!propertyResult.ok() || !valueResult.ok()){
+                continue;
+            }
+
+            int property = propertyResult.unwrap();
+            int value = valueResult.unwrap();
 
             propertyMap[property] = value;
-
-            // log::info("property {} = {}", parts[i], parts[i + 1]);
         }
 
         return propertyMap;
     }
 
     void drawLinks(std::vector<Link> const& links) {
+
+        if (!Mod::get()->getSettingValue<bool>("enable")) return;
 
         if (!m_fields->draw) {
             m_fields->draw = CCDrawNode::create();
@@ -98,13 +105,16 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         float pixelsPerUnit = CCEGLView::get()->getScaleY() * m_objectLayer->getScale();
 
+
+        int lineThicknessSettings = Mod::get()->getSettingValue<int>("line-thickness");
+
         for (auto const& link : links) {
             if (!link.source || !link.dest) continue;
 
             m_fields->draw->drawSegment(
                 link.source->getPosition(),
                 link.dest->getPosition(),
-                0.5f / pixelsPerUnit,
+                lineThicknessSettings*(0.5f / pixelsPerUnit),
                 TRIGGER_COLORS.at(link.triggerName)
             );
         }
@@ -249,7 +259,11 @@ class $modify(MyEditorUI, EditorUI) {
             return affectedIDs;
         }
 
-        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrap();
+        auto triggerNameResult = ID_TO_TRIGGER_NAME_DICT[OID_key].asString();
+
+        if (!triggerNameResult.ok()) return affectedIDs;
+
+        std::string triggerName = triggerNameResult.unwrap();
         auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
         // log::info("trigger name: {}", triggerName);
@@ -259,13 +273,13 @@ class $modify(MyEditorUI, EditorUI) {
 
             auto type = field["type"].asString();
 
-            if (type && 
+            if (type.ok() && 
                 (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
                     type.unwrap() == "GroupID")) {
 
                 auto id = field["id"].asInt();
 
-                if (id) {
+                if (id.ok()) {
                     affectedProperties.push_back(id.unwrap());
                 }
             }
