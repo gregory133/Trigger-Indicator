@@ -3,7 +3,7 @@ go through each trigger and check for things like groupid/channelid pulse trigge
 work on item id related triggers
 make toggle/stop etc change color properly
 make trigger lines show immediately when defined
-make pickup trigger link to item id
+make pickup trigger and item edit link to item id
 check if triggers listed as group or channel id etc behave
 handle groupOrcontrol id
 
@@ -35,5 +35,5 @@ item counters (timerID) should affect:
 
 -----------------
 collision blocks (blockID) should affect:
-- collision state block
 - instant collision
+- collision

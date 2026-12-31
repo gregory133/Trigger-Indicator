@@ -132,6 +132,8 @@ namespace constants {
         {3033, "keyframe anim"},
     };
 
+    const int COLLISION_BLOCK_OID = 1816;
+
     const float PI = 3.141592f;
     const int TRIGGER_RADIUS = 10.f;
 
@@ -179,7 +181,7 @@ namespace constants {
         {"InstantCountTrigger", LIGHT_PINK},
         {"OnDeathTrigger", GREEN},
         {"FollowPlayerYTrigger", YELLOW},
-        {"CollisionTrigger", PURPLE},
+        {"CollisionTrigger", GREEN},
         {"PickupTrigger", ORANGE},
         {"RandomTrigger", GREEN},
         {"CameraEdgeTrigger", CYAN},
@@ -228,6 +230,7 @@ namespace constants {
         {"EditAdvancedFollowTrigger", CRIMSON},
         {"RetargetAdvancedFollowTrigger", CRIMSON},
         {"PercentTrigger", WHITE},
+        {"CollisionBlock", WHITE},
     };
 
     // inline const unordered_map<LinkType, cocos2d::ccColor4F> LINKTYPE_TO_COLOR_DICT = {
@@ -243,6 +246,7 @@ namespace constants {
         unordered_set<int> triggers;
         unordered_set<int> one_output_triggers;
         unordered_set<int> two_output_triggers;
+        unordered_set<int> affectable_by_blockid_triggers;
     };
 
     const FlatSchemaDictionaries& parseFlatSchemaJSON() {
@@ -301,15 +305,13 @@ namespace constants {
             unordered_set<int> triggers = processJSONListToHashset<int>(json["triggers"]);
             unordered_set<int> one_output_triggers = processJSONListToHashset<int>(json["1_output_triggers"]);
             unordered_set<int> two_output_triggers = processJSONListToHashset<int>(json["2_output_triggers"]);
-            
-            // log::info("num triggers: {}", triggers.size());
-            // log::info("num one_output_triggers: {}", one_output_triggers.size());
-            // log::info("num two_output_triggers: {}", two_output_triggers.size());
+            unordered_set<int> affectable_by_blockid_triggers = processJSONListToHashset<int>(json["affectable_by_blockid"]);
 
             return TriggerIDSets{
                 triggers,
                 one_output_triggers,
                 two_output_triggers,
+                affectable_by_blockid_triggers
             };
 
         }();
