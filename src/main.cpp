@@ -469,7 +469,8 @@ class $modify(MyEditorUI, EditorUI) {
 
     /** adds a link from a given trigger to all objects it affects */
     void processOneOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevantIDs=false, unordered_set<int> relevantIDs={}){
+    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, unordered_set<int> relevantIDs={},
+    unordered_set<GameObject*> relevantObjects={}){
 
         auto OID = obj->m_objectID;
         auto OID_key = to_string(OID);
@@ -485,7 +486,8 @@ class $modify(MyEditorUI, EditorUI) {
 
             for (auto affectedObj : affectedObjs)
             {
-                if (useRelevantIDs && !relevantIDs.contains(ID)) continue;
+                if (useRelevant && 
+                    (!relevantIDs.contains(ID) || !relevantObjects.contains(affectedObj))) continue;
 
                 Link link = {obj, affectedObj, triggerName, 
                     editor->isObjectTrigger(affectedObj), middle, ID};
@@ -497,7 +499,8 @@ class $modify(MyEditorUI, EditorUI) {
 
     /** adds a link from a given trigger to all objects it affects for two-output triggers*/
     void processTwoOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevantIDs=false, unordered_set<int> relevantIDs={}){
+    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, unordered_set<int> relevantIDs={},
+    unordered_set<GameObject*> relevantObjects={}){
     
         if (!obj) return;
 
@@ -542,7 +545,8 @@ class $modify(MyEditorUI, EditorUI) {
             {
                 Location location = affectedGroupIDIndex==0 ? top : bottom;
 
-                if (useRelevantIDs && !relevantIDs.contains(groupID)) continue;
+                if (useRelevant && 
+                    (!relevantIDs.contains(groupID) || !relevantObjects.contains(affectedObj))) continue;
      
                 Link link = {obj, affectedObj, triggerName, 
                 editor->isObjectTrigger(affectedObj), location,
@@ -567,7 +571,7 @@ class $modify(MyEditorUI, EditorUI) {
         auto& two_output_triggers = sets.two_output_triggers;
 
         unordered_set<int> affectedGIDs;
-        set<GameObject*> selectedSet;
+        unordered_set<GameObject*> selectedSet;
 
         // process selected objects
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
@@ -599,10 +603,12 @@ class $modify(MyEditorUI, EditorUI) {
             if (editor->isObjectTrigger(obj)){
 
                 if (!two_output_triggers.contains(obj->m_objectID)){
-                    processOneOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT, true, affectedGIDs);
+                    processOneOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT, 
+                        true, affectedGIDs, selectedSet);
                 }
                 else{
-                    processTwoOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT, true, affectedGIDs);
+                    processTwoOutputTrigger(obj, editor, 
+                        ID_TO_TRIGGER_NAME_DICT, true, affectedGIDs, selectedSet);
                 } 
 
                 // auto OID = obj->m_objectID;
