@@ -441,6 +441,15 @@ class $modify(MyEditorUI, EditorUI) {
         std::string triggerName = triggerNameResult.unwrap();
         auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
+        // process the special Advanced Random trigger
+        if (triggerName == "AdvancedRandomTrigger"){
+            auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(obj);
+            for (auto const& entry : advRandomTrigger->m_chanceObjects) {
+                affectedIDs.push_back(entry.m_groupID);
+            }
+            return affectedIDs;
+        }
+
         for (auto& field : fields["fields"]) {
 
             auto type = field["type"].asString();
@@ -608,7 +617,8 @@ class $modify(MyEditorUI, EditorUI) {
                 }
                 else{
                     processTwoOutputTrigger(obj, editor, 
-                        ID_TO_TRIGGER_NAME_DICT, true, affectedGIDs, selectedSet);
+                        ID_TO_TRIGGER_NAME_DICT, true, affectedGIDs, 
+                        selectedSet);
                 } 
 
                 // auto OID = obj->m_objectID;

@@ -221,7 +221,7 @@ namespace constants {
         {"TimeControlTrigger", WHITE},
         {"ResetTrigger", ORANGE},
         {"ItemEditTrigger", CYAN},
-        {"ItemCompareTrigger", PURPLE},
+        {"ItemCompareTrigger", GREEN},
         {"CollisionStateBlock", GREEN},
         {"ItemPersistenceTrigger", YELLOW},
         {"ToggleBlock", GREEN},

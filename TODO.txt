@@ -1,6 +1,7 @@
-make 2-pronged triggers point to their correct objects
+work on collision blocks and item ids
 go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
 work on item id related triggers
+make toggle/stop etc change color properly
 
 
 decide if gradient trigger should be added
