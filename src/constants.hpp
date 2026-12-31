@@ -131,7 +131,6 @@ namespace constants {
         {3033, "keyframe anim"},
     };
 
-
     const float PI = 3.141592f;
     const int TRIGGER_RADIUS = 10.f;
 

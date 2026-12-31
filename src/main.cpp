@@ -59,10 +59,16 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     bool init(GJGameLevel* level, bool noUI) {
         if (!LevelEditorLayer::init(level, noUI)) return false;
 
+        auto& dictionaries = parseFlatSchemaJSON();
+        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
         auto allObj = getAllObjects();
 
         for (auto obj : allObj){
-            addCircle(obj);
+            addCircle(obj, 1);
+
+            log::info("{}", obj->m_objectID);
         }
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
@@ -154,7 +160,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
     /** adds a circle next to the given gameObject */
-    void addCircle(GameObject* obj, bool doubleOutputs=false) {
+    void addCircle(GameObject* obj, int numOutputs=1) {
 
         if (!obj || m_fields->circles.contains(obj)) return;
 
@@ -163,16 +169,26 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         float CIRCLE_RADIUS = Mod::get()->getSettingValue<float>("interface-circle-radius");
 
+        if (CIRCLE_RADIUS == 0) return;
+
         // input circle
         circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
 
-
-        if (!doubleOutputs){
+        // output circle(s)
+        if (numOutputs == 1){
             circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
         }
-        else{
+        else if (numOutputs == 2){
             circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
             circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+        }
+        else if (numOutputs == 3){
+            circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+            circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+            circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);      
+        }
+        else if (numOutputs > 3 || numOutputs < 0){
+            log::error("Error, invalid number of outputs");
         }
 
         holder->addChild(circle);

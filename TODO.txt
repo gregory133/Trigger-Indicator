@@ -5,10 +5,12 @@ decide if gradient trigger should be added
 same for stop area trigger etc
 add support for other kinds of ids (item id etc)
 test for bugs
-make the circle invarient to warp, scale and rotate
+decide on whether to include sfxGroup id or unique id for edit sfx trigger 
 
 -----------------
 settings idea:
 activate/deactivate
 change line thickness
-checkboxes for group ids, item ids etc
+checkboxes for group ids, item ids, timer id, block id etc
+
+new mod idea: click outside to deselect

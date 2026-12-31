@@ -37,8 +37,8 @@
             "name": "Interface circle radius",
             "description": "The size of the circles displayed on the trigger where trigger lines connect to",
             "type": "float",
-            "default": 3,
-            "min": 1,
+            "default": 2.5,
+            "min": 0,
             "max": 3.5
         },
         "id-types-title": {
