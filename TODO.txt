@@ -1,9 +1,11 @@
-add similar logic to move trigger for the other kinds of triggers
-adv random trigger has a properties corresponding to a list of groups
-fine tune colors (eg toggle trigger switches between red and green)
+make 2-pronged triggers point to their correct objects
+go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
+work on item id related triggers
+
+
 decide if gradient trigger should be added
-same for stop area trigger etc
-add support for other kinds of ids (item id etc)
+decide if stop area trigger should be added etc
+add support for group ids, item ids, timer id, block id etc
 test for bugs
 decide on whether to include sfxGroup id or unique id for edit sfx trigger 
 

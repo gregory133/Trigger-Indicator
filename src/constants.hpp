@@ -1,6 +1,7 @@
 #pragma once
 
 #include <unordered_map>
+#include <unordered_set>
 #include <Geode/Geode.hpp>
 #include <string>
 
@@ -150,7 +151,7 @@ namespace constants {
     const cocos2d::ccColor4F CYAN = {0.f, 1.f, 1.f, 1.f};
     const cocos2d::ccColor4F YELLOW = {1.f, 1.f, 0.f, 1.f};
     const cocos2d::ccColor4F PINK = {1.f, 0.f, 1.f, 1.f};
-    const cocos2d::ccColor4F GREEN = {0.f, 0.5f, 0.f, 1.f};
+    const cocos2d::ccColor4F GREEN = {0.137f, 0.808f, 0.5f, 1.f};
     const cocos2d::ccColor4F WHITE = {1.f, 1.f, 1.f, 1.f}; 
     const cocos2d::ccColor4F PURPLE = {0.5f, 0.5f, 1.f, 1.f};
     const cocos2d::ccColor4F CRIMSON = {1.f, 0.5f, 0.5f, 1.f};
@@ -238,6 +239,12 @@ namespace constants {
         matjson::Value TRIGGER_INFO_DICT;
     };
 
+    struct TriggerIDSets{
+        unordered_set<int> triggers;
+        unordered_set<int> one_output_triggers;
+        unordered_set<int> two_output_triggers;
+    };
+
     const FlatSchemaDictionaries& parseFlatSchemaJSON() {
 
         static FlatSchemaDictionaries result = [] {
@@ -259,5 +266,55 @@ namespace constants {
 
         return result;
     }
+
+    template <typename T>
+    unordered_set<T> processJSONListToHashset(matjson::Value JSON){
+        
+        unordered_set<T> set;
+
+        if (JSON.isArray()){
+
+            for (auto const& item : JSON){
+                if (auto num = item.as<T>()) {
+                    set.insert(num.unwrap());
+                }
+            }
+        }
+
+        return set;
+    }
     
+    const TriggerIDSets& parseTriggerIDJSON(){
+
+        static TriggerIDSets result = []{
+
+            auto path = Mod::get()->getResourcesDir() / "trigger_ids.json";
+            auto file = utils::file::readJson(path);
+
+            if (!file) {
+                log::error("Couldn't read JSON: {}", file.unwrapErr());
+                return TriggerIDSets{};
+            }
+
+            matjson::Value json = file.unwrapOrDefault();
+
+            unordered_set<int> triggers = processJSONListToHashset<int>(json["triggers"]);
+            unordered_set<int> one_output_triggers = processJSONListToHashset<int>(json["1_output_triggers"]);
+            unordered_set<int> two_output_triggers = processJSONListToHashset<int>(json["2_output_triggers"]);
+            
+            // log::info("num triggers: {}", triggers.size());
+            // log::info("num one_output_triggers: {}", one_output_triggers.size());
+            // log::info("num two_output_triggers: {}", two_output_triggers.size());
+
+            return TriggerIDSets{
+                triggers,
+                one_output_triggers,
+                two_output_triggers,
+            };
+
+        }();
+
+        return result;
+
+    }
 }
