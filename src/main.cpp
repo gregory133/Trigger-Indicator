@@ -8,7 +8,7 @@
 #include <algorithm>
 #include <unordered_map>
 #include "constants.hpp"
-#include <utility>
+#include <Geode/modify/SetupTriggerPopup.hpp>
 
 using namespace geode::prelude;
 using namespace std;
@@ -110,7 +110,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         for (auto obj : allObj){
             addCircle(obj, 1);
 
-            log::info("collider result: {}", getBlockIDOfCollisionTrigger(obj));
+            // log::info("collider result: {}", getBlockIDOfCollisionTrigger(obj));
 
             // auto trigger = static_cast<EffectGameObject*>(obj);
             // int blockA = trigger->m_itemID;
@@ -698,4 +698,19 @@ class $modify(MyEditorUI, EditorUI) {
 
         editor->drawLinks(editor->m_fields->links);
     }
+};
+
+class $modify(MySetupTriggerPopup, SetupTriggerPopup) {
+
+    void onClose(cocos2d::CCObject* sender) {
+        SetupTriggerPopup::onClose(sender);
+
+        geode::Loader::get()->queueInMainThread([] {
+            if (auto editor = LevelEditorLayer::get()) {
+                editor->m_editorUI->updateButtons();
+            }
+        });
+    }
+
+
 };

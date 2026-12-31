@@ -1,6 +1,5 @@
-work on collision blocks and item ids
+work on item and timer ids
 go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
-work on item id related triggers
 make toggle/stop etc change color properly
 make trigger lines show immediately when defined
 make pickup trigger and item edit link to item id
@@ -15,8 +14,6 @@ decide on whether to include sfxGroup id or unique id for edit sfx trigger
 
 -----------------
 settings idea:
-activate/deactivate
-change line thickness
 checkboxes for group ids, item ids, timer id, block id etc
 
 -----------------
@@ -32,8 +29,3 @@ item counters (timerID) should affect:
 - time event
 - time 
 - time control
-
------------------
-collision blocks (blockID) should affect:
-- instant collision
-- collision
