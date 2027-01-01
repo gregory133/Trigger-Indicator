@@ -91,9 +91,6 @@ unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
 }
 
-
-
-
 bool isObjectCollisionBlock(GameObject* obj){
     
     if (!obj) return false;
@@ -177,9 +174,6 @@ struct ObjIDLocHash {
 };
 
 
-
-
-
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     struct Fields {
@@ -215,6 +209,24 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
+    }
+
+    std::string getObjectNameIfTrigger(GameObject* obj){
+        
+        if (!obj || !isObjectTrigger(obj)) return "unknown";
+
+        const auto& dictionaries = parseFlatSchemaJSON();
+        const auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
+        std::string oid_key = to_string(obj->m_objectID); 
+
+        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+        if (triggerName == "unknown"){
+            log::error("error, trigger name is unknown");
+        }
+
+        return triggerName;
+
     }
 
     bool isItemPersistTimer(GameObject* obj) {
@@ -471,24 +483,29 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         auto& dictionaries = parseFlatSchemaJSON();
         auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+        // auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
         const auto& triggerIDSets = parseTriggerIDJSON();
-        // const auto& triggers = triggerIDSets.triggers;
-        // const auto& one_output_triggers = triggerIDSets.one_output_triggers;
+        // // const auto& triggers = triggerIDSets.triggers;
+        // // const auto& one_output_triggers = triggerIDSets.one_output_triggers;
         const auto& two_output_triggers = triggerIDSets.two_output_triggers;
-        // const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
+        // // const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
 
-        std::string oid_key = to_string(trigger->m_objectID); 
+        // std::string oid_key = to_string(trigger->m_objectID); 
 
-        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
-        if (triggerName == "unknown"){
-            log::error("error, trigger name is unknown");
-        }
+        // std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+        // if (triggerName == "unknown"){
+        //     log::error("error, trigger name is unknown");
+        // }
+
+        auto triggerName = getObjectNameIfTrigger(trigger);
 
         auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
-
+        if (triggerName == "PickupTrigger"){
+            int itemID = static_cast<EffectGameObject*>(trigger)->m_itemID;
+            result[ITEM].push_back({itemID, middle});
+        }
         // handle special case: Advanced Random Trigger
         if (triggerName == "AdvancedRandomTrigger"){
             auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
@@ -668,10 +685,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 }
             }
 
-            std::string oid_key = to_string(link.source->m_objectID);
+            // std::string oid_key = to_string(link.source->m_objectID);
 
             cocos2d::ccColor4F linkColor = WHITE;
-            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+            // std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+
+            std::string triggerName = getObjectNameIfTrigger(link.source);
 
             if (TRIGGER_COLORS.contains(triggerName)) 
                 linkColor = TRIGGER_COLORS.at(triggerName);
@@ -1052,8 +1071,13 @@ class $modify(MyEditorUI, EditorUI) {
                         
                             for (auto affectedObj : affectedObjects){
 
-                                auto& source = (idType == GROUP) ? obj : affectedObj;
-                                auto& dest = (idType == GROUP) ? affectedObj : obj;
+                                bool swap = !(idType == GROUP);
+                                if (editor->getObjectNameIfTrigger(obj) == "PickupTrigger"){
+                                    swap = false;
+                                }
+
+                                auto& source = swap ? affectedObj : obj;
+                                auto& dest = swap ? obj : affectedObj;                 
 
                                 Link link = {source, dest, static_cast<Location>(location)};
                                 editor->m_fields->links.push_back(link);
@@ -1078,8 +1102,13 @@ class $modify(MyEditorUI, EditorUI) {
                         auto location = triggerLocationPair.location;
                         auto trigger = triggerLocationPair.obj;
 
-                        auto& source = (idType == GROUP) ? trigger : obj;
-                        auto& dest = (idType == GROUP) ? obj : trigger;
+                        bool swap = !(idType == GROUP);
+                        if (editor->getObjectNameIfTrigger(trigger) == "PickupTrigger"){
+                            swap = false;
+                        }
+
+                        auto& source = swap ? obj : trigger;
+                        auto& dest = swap ? trigger : obj;
 
                         Link link = {source, dest, location};
                         editor->m_fields->links.push_back(link);
