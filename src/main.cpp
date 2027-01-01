@@ -264,7 +264,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
                     auto id = trio.id;
                     auto location = trio.location;
-                    auto obj = trio.obj;
 
                     m_fields->triggerToIDMap[obj][static_cast<IDType>(idType)][location].insert(id);
                     m_fields->IDsToTriggers[idType][id].insert({obj, location});
@@ -346,8 +345,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 }
             }
 
+            std::string oid_key = to_string(link.source->m_objectID);
+
             cocos2d::ccColor4F linkColor = WHITE;
-            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[link.source->m_objectID].asString().unwrapOr("unknown");
+            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
 
             if (TRIGGER_COLORS.contains(triggerName)) 
                 linkColor = TRIGGER_COLORS.at(triggerName);
@@ -741,24 +742,22 @@ class $modify(MyEditorUI, EditorUI) {
                 }
             }
             // process obj to trigger links
-            else{
-                array<vector<int>, 4> objectIDs = editor->getIDsFromObject(obj);
+            array<vector<int>, 4> objectIDs = editor->getIDsFromObject(obj);
 
-                for (int idType=0; idType<4; idType++){
-                    
-                    const auto& IDs = objectIDs[static_cast<IDType>(idType)];
-                    for (auto id : IDs){
+            for (int idType=0; idType<4; idType++){
+                
+                const auto& IDs = objectIDs[static_cast<IDType>(idType)];
+                for (auto id : IDs){
 
-                        const auto& triggersAffectingThisID = editor->m_fields->IDsToTriggers[idType][id];
+                    const auto& triggersAffectingThisID = editor->m_fields->IDsToTriggers[idType][id];
 
-                        for (const auto& triggerLocationPair : triggersAffectingThisID){
+                    for (const auto& triggerLocationPair : triggersAffectingThisID){
 
-                            auto location = triggerLocationPair.location;
-                            auto trigger = triggerLocationPair.obj;
+                        auto location = triggerLocationPair.location;
+                        auto trigger = triggerLocationPair.obj;
 
-                            Link link = {trigger, obj, location};
-                            editor->m_fields->links.push_back(link);
-                        }
+                        Link link = {trigger, obj, location};
+                        editor->m_fields->links.push_back(link);
                     }
                 }
             }
