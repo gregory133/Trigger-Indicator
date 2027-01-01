@@ -7,12 +7,18 @@
 #include <cctype>
 #include <algorithm>
 #include <unordered_map>
+#include <ranges>
+#include <sstream>
 #include "constants.hpp"
 #include <Geode/modify/SetupTriggerPopup.hpp>
 
 using namespace geode::prelude;
 using namespace std;
 using namespace constants;
+
+static bool s_buildingPreview = false;
+
+
 
 std::string getObjectInfo(GameObject* obj){
 
@@ -141,6 +147,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         
         unordered_map<GameObject*, unordered_map<IDType, array<unordered_set<int>, 3>>> triggerToIDMap;
         array<unordered_map<int, unordered_set<ObjLocPair, ObjLocPairHash>>, 4> IDsToTriggers;
+
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -161,6 +168,93 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
+    }
+
+    std::string dumpTriggerMap() {
+        std::string result;
+
+        for (auto const& [trigger, idMap] : m_fields->triggerToIDMap) {
+            result += fmt::format("GameObject {} (id: {})\n",
+                fmt::ptr(trigger),
+                trigger ? trigger->m_objectID : -1
+            );
+
+            for (auto const& [type, sets] : idMap) {
+                // cast works if IDType is an enum or integer
+                result += fmt::format("  IDType {}:\n", static_cast<int>(type));
+
+                for (size_t i = 0; i < sets.size(); ++i) {
+                    if (sets[i].empty()) continue;
+
+                    // copy into a vector so the numbers print in order
+                    std::vector<int> ids(sets[i].begin(), sets[i].end());
+                    std::sort(ids.begin(), ids.end());
+
+                    result += fmt::format("    [{}]: {{ {} }}\n",
+                        i, fmt::join(ids, ", "));
+                }
+            }
+        }
+
+        return result;
+    }
+
+    void handleObjectDeletion(GameObject* object){
+
+        if (m_fields->triggerToIDMap.contains(object)){
+
+            auto& affectedIDs = m_fields->triggerToIDMap[object];
+            
+            for (int idType = 0; idType < 4; idType++){
+
+                for (int location = 0; location < 3; location++){
+                    const auto& IDs = affectedIDs[static_cast<IDType>(idType)][location];
+
+                    for (auto id : IDs){
+                        m_fields->IDsToTriggers[idType][id].erase({object,static_cast<Location>(location)});
+                    }
+                }
+            }
+
+            m_fields->triggerToIDMap.erase(object);
+        }
+    }
+
+    void handleObjectAddition(GameObject* object){
+
+        auto affectedObjects = getObjectsAffectedByTrigger(object);
+
+        for (int idType = 0; idType < 4; idType++){
+            auto& objIDLocs = affectedObjects[idType];
+
+            for (auto& objIDLoc : objIDLocs){
+
+                m_fields->triggerToIDMap[object][static_cast<IDType>(idType)][objIDLoc.location].insert(objIDLoc.id);
+
+                m_fields->IDsToTriggers[idType][objIDLoc.id].insert({object, objIDLoc.location});
+            }
+        }
+    }
+
+    void addSpecial(GameObject* object) {
+        
+        LevelEditorLayer::addSpecial(object);
+        if (s_buildingPreview) return;
+
+
+        handleObjectAddition(object);
+        // log::info("added object {} at {}", object->m_objectID, object->getPosition());
+    }
+
+    void removeSpecial(GameObject* object) {
+
+        LevelEditorLayer::removeSpecial(object);
+        if (s_buildingPreview) return;
+
+        handleObjectDeletion(object);
+        // log::info("removing object {} at {}", object->m_objectID, object->getPosition());
+
+        
     }
 
     array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
@@ -452,6 +546,17 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return result;
     }
 
+    void reindexObject(GameObject* object) {
+        handleObjectDeletion(object);
+        handleObjectAddition(object);
+
+        // unordered_map<GameObject*, int> x;
+        // log::info("triggerToIDMap: {}", m_fields->triggerToIDMap);
+        log::info("triggerToIDMap: {}", dumpTriggerMap());
+    }
+
+    
+
     vector<GameObject*> getObjectsWithID(int id, IDType idType){
 
         //TODO: implement this for itemID, timerID and blockID
@@ -650,12 +755,26 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
 };
 
+
+
 class $modify(MyEditorUI, EditorUI) {
 
     struct Fields {
         bool touching = false;
         bool dragging = false;
+
+        vector<Ref<GameObject>> lastSelected;
     };
+
+   
+    CCSprite* spriteFromObjectString(std::string str, bool a, bool b, int c, CCArray* d, CCArray* e, GameObject* f) {
+        bool previous = s_buildingPreview;
+        s_buildingPreview = true;
+        auto sprite = EditorUI::spriteFromObjectString(str, a, b, c, d, e, f);
+        s_buildingPreview = previous;
+        return sprite;
+    }
+    
 
     bool ccTouchBegan(CCTouch* touch, CCEvent* event) {
         bool result = EditorUI::ccTouchBegan(touch, event);
@@ -698,13 +817,49 @@ class $modify(MyEditorUI, EditorUI) {
         return { props[51], props[71] };
     }
 
+    void reindexSelection(CCArray* selected) {
+        auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
+
+        unordered_set<GameObject*> present;
+        for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
+            present.insert(obj);
+        }
+
+        unordered_set<GameObject*> toUpdate;
+        for (auto const& obj : m_fields->lastSelected) {
+            toUpdate.insert(obj);
+        }
+
+        m_fields->lastSelected.clear();
+        for (auto obj : CCArrayExt<GameObject*>(selected)) {
+            toUpdate.insert(obj);
+            m_fields->lastSelected.push_back(obj);
+        }
+
+        for (auto obj : toUpdate) {
+            if (present.contains(obj)){
+                editor->reindexObject(obj);
+                // log::info("reindexed {}", obj);
+            } 
+            else editor->handleObjectDeletion(obj); // deleted since last time
+        }
+
+        
+    }
+
     void updateButtons() {
 
         EditorUI::updateButtons();
 
+        // log::info("update buttons");
+
         auto selected = this->getSelectedObjects();
+
+        // log::info("selected: {}", selected);
+
         if (!selected) return;
 
+        reindexSelection(selected);
         processSelectObjects(selected);
         
     }

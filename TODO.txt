@@ -1,3 +1,5 @@
+add updating maps when triggers are added/modified/deleted
+
 work on item and timer ids
 go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
 make toggle/stop etc change color properly
