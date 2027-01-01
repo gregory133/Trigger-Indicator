@@ -147,7 +147,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     struct Fields {
         vector<Link> links; 
         Ref<CCDrawNode> draw;
-        unordered_map<GameObject*, Ref<CCNode>> circles;
+        // unordered_map<GameObject*, Ref<CCNode>> circles;
+        Ref<CCDrawNode> circleDraw;
+        vector<Ref<GameObject>> triggers;
         int lastCount = -1;
         
         unordered_map<GameObject*, unordered_map<IDType, array<unordered_set<int>, 3>>> triggerToIDMap;
@@ -165,7 +167,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto allObj = getAllObjects();
 
         for (auto obj : allObj){
-            addCircle(obj, 1);
+            // addCircle(obj, 1);
 
         }
 
@@ -533,60 +535,60 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
 
-    void removeDeadCircles() {
-        int count = m_objects->count();
-        if (count == m_fields->lastCount) return;  // nothing added or removed
-        m_fields->lastCount = count;
+    // void removeDeadCircles() {
+    //     int count = m_objects->count();
+    //     if (count == m_fields->lastCount) return;  // nothing added or removed
+    //     m_fields->lastCount = count;
 
-        std::unordered_set<GameObject*> present;
-        for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
-            present.insert(obj);
-        }
+    //     std::unordered_set<GameObject*> present;
+    //     for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+    //         present.insert(obj);
+    //     }
 
-        std::erase_if(m_fields->circles, [&](auto& pair) {
-            if (present.contains(pair.first)) return false;
-            pair.second->removeFromParent();
-            return true;
-        });
-    }
+    //     std::erase_if(m_fields->circles, [&](auto& pair) {
+    //         if (present.contains(pair.first)) return false;
+    //         pair.second->removeFromParent();
+    //         return true;
+    //     });
+    // }
 
     /** adds a circle next to the given gameObject */
-    void addCircle(GameObject* obj, int numOutputs=1) {
+    // void addCircle(GameObject* obj, int numOutputs=1) {
 
-        if (!obj || m_fields->circles.contains(obj)) return;
+    //     if (!obj || m_fields->circles.contains(obj)) return;
 
-        auto holder = CCNode::create();
-        auto circle = CCDrawNode::create();
+    //     auto holder = CCNode::create();
+    //     auto circle = CCDrawNode::create();
 
-        float CIRCLE_RADIUS = Mod::get()->getSettingValue<float>("interface-circle-radius");
+    //     float CIRCLE_RADIUS = Mod::get()->getSettingValue<float>("interface-circle-radius");
 
-        if (CIRCLE_RADIUS == 0) return;
+    //     if (CIRCLE_RADIUS == 0) return;
 
-        auto& sets = parseTriggerIDJSON();
-        auto& triggers = sets.triggers;
-        auto& one_output_triggers = sets.one_output_triggers;
-        auto& two_output_triggers = sets.two_output_triggers;
+    //     auto& sets = parseTriggerIDJSON();
+    //     auto& triggers = sets.triggers;
+    //     auto& one_output_triggers = sets.one_output_triggers;
+    //     auto& two_output_triggers = sets.two_output_triggers;
 
-        int OID = obj->m_objectID;
+    //     int OID = obj->m_objectID;
 
-        if (!triggers.contains(OID)) return;
+    //     if (!triggers.contains(OID)) return;
 
-        if (one_output_triggers.contains(OID)){
-            circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-            circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-        }
-        else if (two_output_triggers.contains(OID)){
-            circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-            circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-            circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-        }
+    //     if (one_output_triggers.contains(OID)){
+    //         circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+    //         circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+    //     }
+    //     else if (two_output_triggers.contains(OID)){
+    //         circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+    //         circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+    //         circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
+    //     }
 
 
-        holder->addChild(circle);
+    //     holder->addChild(circle);
 
-        m_objectLayer->addChild(holder, 1000);
-        m_fields->circles[obj] = holder;
-    }
+    //     m_objectLayer->addChild(holder, 1000);
+    //     m_fields->circles[obj] = holder;
+    // }
 
     bool needsCircle(GameObject* obj) {
         for (auto const& [name, id] : OBJ_IDS_DICT) {
@@ -695,43 +697,93 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return counter->m_itemID;
     }
 
+    // void syncCircles() {
+    //     int count = m_objects->count();
+    //     if (count == m_fields->lastCount) return;
+    //     m_fields->lastCount = count;
+
+    //     auto& dictionaries = parseFlatSchemaJSON();
+    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
+    //     std::unordered_set<GameObject*> found;
+    //     for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
+    //         if (!this->isObjectTrigger(obj)) continue;
+
+    //         found.insert(obj);
+    //         // this->addCircle(obj);  // does nothing if it already has one
+    //     }
+
+    //     std::erase_if(m_fields->circles, [&](auto& pair) {
+    //         if (found.contains(pair.first)) return false;
+    //         pair.second->removeFromParent();
+    //         return true;
+    //     });
+    // }
+
     void syncCircles() {
         int count = m_objects->count();
         if (count == m_fields->lastCount) return;
         m_fields->lastCount = count;
 
-        auto& dictionaries = parseFlatSchemaJSON();
-        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
-
-        std::unordered_set<GameObject*> found;
+        m_fields->triggers.clear();
         for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
-            if (!this->isObjectTrigger(obj)) continue;
-
-            found.insert(obj);
-            this->addCircle(obj);  // does nothing if it already has one
+            if (isObjectTrigger(obj)) m_fields->triggers.push_back(obj);
         }
-
-        std::erase_if(m_fields->circles, [&](auto& pair) {
-            if (found.contains(pair.first)) return false;
-            pair.second->removeFromParent();
-            return true;
-        });
     }
 
+    // void updateCircles(float) {
+
+    //     // this->removeDeadCircles();
+    //     this->syncCircles();
+
+    //     for (auto& [obj, node] : m_fields->circles) {
+    //         node->setPosition(obj->getPosition());
+    //         // node->setRotationX(obj->getRotationX());
+    //         // node->setRotationY(obj->getRotationY());
+    //         // node->setScaleX(obj->getScaleX());
+    //         // node->setScaleY(obj->getScaleY());
+    //         // node->setSkewX(obj->getSkewX());
+    //         // node->setSkewY(obj->getSkewY());
+    //     }
+    // }
+
     void updateCircles(float) {
+        syncCircles();
 
-        // this->removeDeadCircles();
-        this->syncCircles();
+        auto fields = m_fields.self();
+        if (!fields->circleDraw) {
+            fields->circleDraw = CCDrawNode::create();
+            m_objectLayer->addChild(fields->circleDraw, 1000);
+        }
+        auto draw = fields->circleDraw.data();
+        draw->clear();
 
-        for (auto& [obj, node] : m_fields->circles) {
-            node->setPosition(obj->getPosition());
-            // node->setRotationX(obj->getRotationX());
-            // node->setRotationY(obj->getRotationY());
-            // node->setScaleX(obj->getScaleX());
-            // node->setScaleY(obj->getScaleY());
-            // node->setSkewX(obj->getSkewX());
-            // node->setSkewY(obj->getSkewY());
+        float radius = Mod::get()->getSettingValue<float>("interface-circle-radius");
+        if (radius <= 0 || m_playbackMode != PlaybackMode::Not) return;
+
+        auto const& sets = parseTriggerIDJSON();
+        auto winSize = CCDirector::get()->getWinSize();
+        CCRect screen(-50, -50, winSize.width + 100, winSize.height + 100);
+
+        auto circle = [&](CCPoint pos) {
+            draw->drawCircle(pos, radius, WHITE, 0.5f, BLACK, 10);
+        };
+
+        for (auto const& obj : fields->triggers) {
+            auto pos = obj->getPosition();
+            if (!screen.containsPoint(m_objectLayer->convertToWorldSpace(pos))) continue;
+
+            int id = obj->m_objectID;
+            if (sets.one_output_triggers.contains(id)) {
+                circle(pos + LEFT_CIRCLE_POS);
+                circle(pos + RIGHT_CIRCLE_POS);
+            }
+            else if (sets.two_output_triggers.contains(id)) {
+                circle(pos + LEFT_CIRCLE_POS);
+                circle(pos + RIGHT_UP_CIRCLE_POS);
+                circle(pos + RIGHT_DOWN_CIRCLE_POS);
+            }
         }
     }
 
@@ -747,6 +799,8 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         return info;
     }
+
+    
 
     vector<int> getGroupIDs(GameObject* obj){
 

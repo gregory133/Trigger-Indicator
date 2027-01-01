@@ -180,7 +180,7 @@ namespace constants {
         {"TouchTrigger", GREEN},
         {"CountTrigger", LIGHT_PINK},
         {"StopTrigger", RED},
-        {"InstantCountTrigger", LIGHT_PINK},
+        {"InstantCountTrigger", GREEN},
         {"OnDeathTrigger", GREEN},
         {"FollowPlayerYTrigger", YELLOW},
         {"CollisionTrigger", GREEN},
