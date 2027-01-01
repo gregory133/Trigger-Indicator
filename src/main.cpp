@@ -118,6 +118,11 @@ struct ObjIDLoc{
     }
 };
 
+struct IDLocPair{
+    int id;
+    Location location;
+};
+
 struct ObjLocPairHash {
     size_t operator()(const ObjLocPair& p) const {
         size_t h1 = std::hash<GameObject*>{}(p.obj);
@@ -222,16 +227,14 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     void handleObjectAddition(GameObject* object){
 
-        auto affectedObjects = getObjectsAffectedByTrigger(object);
+        auto affectedIDs = getIDsAffectedByTrigger(object);
+        // auto affectedObjects = getObjectsAffectedByTrigger(object);
 
         for (int idType = 0; idType < 4; idType++){
-            auto& objIDLocs = affectedObjects[idType];
 
-            for (auto& objIDLoc : objIDLocs){
-
-                m_fields->triggerToIDMap[object][static_cast<IDType>(idType)][objIDLoc.location].insert(objIDLoc.id);
-
-                m_fields->IDsToTriggers[idType][objIDLoc.id].insert({object, objIDLoc.location});
+            for (auto& IDLocPair : affectedIDs[idType]){
+                m_fields->triggerToIDMap[object][static_cast<IDType>(idType)][IDLocPair.location].insert(IDLocPair.id);
+                m_fields->IDsToTriggers[idType][IDLocPair.id].insert({object, IDLocPair.location});
             }
         }
     }
@@ -335,6 +338,78 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
 
         return result;
+    }
+
+    array<vector<IDLocPair>, 4> getIDsAffectedByTrigger(GameObject* trigger){
+     
+        //TODO: ammend this method to add blockId, timerID and itemID
+        //TODO: this method should probably make getObjectsAffectedByTrigger redundant
+
+        array<vector<IDLocPair>, 4> result;
+
+        if (!isObjectTrigger(trigger)) return result;
+
+        auto& dictionaries = parseFlatSchemaJSON();
+        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
+        const auto& triggerIDSets = parseTriggerIDJSON();
+        // const auto& triggers = triggerIDSets.triggers;
+        // const auto& one_output_triggers = triggerIDSets.one_output_triggers;
+        // const auto& two_output_triggers = triggerIDSets.two_output_triggers;
+        // const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
+
+        std::string oid_key = to_string(trigger->m_objectID); 
+
+        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+        if (triggerName == "unknown"){
+            log::error("error, trigger name is unknown");
+        }
+
+        auto const& fields = TRIGGER_INFO_DICT[triggerName];
+
+        
+        // handle special case: Advanced Random Trigger
+        if (triggerName == "AdvancedRandomTrigger"){
+            auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
+
+            for (auto const& entry : advRandomTrigger->m_chanceObjects) {
+
+                int groupID = entry.m_groupID;
+                // auto objects = getObjectsWithID(groupID, GROUP);
+
+                result[0].push_back({groupID, middle});
+            }
+        }
+        else{
+
+            vector<int> affectedProperties;
+
+            for (auto& field : fields["fields"]){
+                auto type = field["type"].asString();
+
+                if (type.ok() && 
+                    (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
+                        type.unwrap() == "GroupID")) {
+
+                    auto id = field["id"].asInt();
+
+                    if (id.ok()) {
+                        affectedProperties.push_back(id.unwrap());
+                    }
+                }
+            }
+
+            auto propertyMap = getTriggerPropertyMap(trigger);
+
+            for (auto property : affectedProperties){
+                int groupID = propertyMap[property];
+                result[0].push_back({groupID, middle});
+            }
+        }
+
+        return result;
+
     }
 
     /* loops through every object and for triggers, fill the required maps*/
@@ -552,7 +627,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         // unordered_map<GameObject*, int> x;
         // log::info("triggerToIDMap: {}", m_fields->triggerToIDMap);
-        log::info("triggerToIDMap: {}", dumpTriggerMap());
+        // log::info("triggerToIDMap: {}", dumpTriggerMap());
     }
 
     
@@ -820,31 +895,33 @@ class $modify(MyEditorUI, EditorUI) {
     void reindexSelection(CCArray* selected) {
         auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
 
-        unordered_set<GameObject*> present;
-        for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
-            present.insert(obj);
-        }
+        // unordered_set<GameObject*> present;
+        // for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
+        //     present.insert(obj);
+        // }
 
-        unordered_set<GameObject*> toUpdate;
-        for (auto const& obj : m_fields->lastSelected) {
-            toUpdate.insert(obj);
-        }
+        // unordered_set<GameObject*> toUpdate;
+        // for (auto const& obj : m_fields->lastSelected) {
+        //     toUpdate.insert(obj);
+        // }
 
-        m_fields->lastSelected.clear();
+        // m_fields->lastSelected.clear();
+        // for (auto obj : CCArrayExt<GameObject*>(selected)) {
+        //     toUpdate.insert(obj);
+        //     m_fields->lastSelected.push_back(obj);
+        // }
+
+        // for (auto obj : toUpdate) {
+        //     if (present.contains(obj)){
+        //         editor->reindexObject(obj);
+        //         // log::info("reindexed {}", obj);
+        //     } 
+        //     else editor->handleObjectDeletion(obj); // deleted since last time
+        // }
+
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
-            toUpdate.insert(obj);
-            m_fields->lastSelected.push_back(obj);
+            editor->reindexObject(obj);
         }
-
-        for (auto obj : toUpdate) {
-            if (present.contains(obj)){
-                editor->reindexObject(obj);
-                // log::info("reindexed {}", obj);
-            } 
-            else editor->handleObjectDeletion(obj); // deleted since last time
-        }
-
-        
     }
 
     void updateButtons() {
