@@ -83,17 +83,44 @@ enum IDType{
 struct Link{
     Ref<GameObject> source;
     Ref<GameObject> dest;
-    std::string triggerName;
     Location sourceLocation = middle;
+};
 
-    std::string toString() const {
-        return fmt::format("{} -> {} (type {})",
-            getObjectInfo(source), getObjectInfo(dest),
-            triggerName);
+struct ObjLocPair{
+    GameObject* obj;
+    Location location;
+
+    bool operator==(const ObjLocPair& other) const {
+        return obj == other.obj && location == other.location;        
     }
+};
 
-    friend std::string format_as(Link const& link) {
-        return link.toString();
+struct ObjIDLoc{
+    GameObject* obj;
+    int id;
+    Location location;
+
+    bool operator==(const ObjIDLoc& other) const {
+        return obj == other.obj && location == other.location && id == other.id;        
+    }
+};
+
+struct ObjLocPairHash {
+    size_t operator()(const ObjLocPair& p) const {
+        size_t h1 = std::hash<GameObject*>{}(p.obj);
+        size_t h2 = std::hash<Location>{}(p.location);
+
+        return h1 ^ (h2 << 1);
+    }
+};
+
+struct ObjIDLocHash {
+    size_t operator()(const ObjIDLoc& p) const {
+        size_t h1 = std::hash<GameObject*>{}(p.obj);
+        size_t h2 = std::hash<int>{}(p.id);
+        size_t h3 = std::hash<Location>{}(p.location);
+
+        return h1 ^ (h2 << 1) ^ (h3 << 2);
     }
 };
 
@@ -104,7 +131,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         Ref<CCDrawNode> draw;
         unordered_map<GameObject*, Ref<CCNode>> circles;
         int lastCount = -1;
-        unordered_map<GameObject*, vector<int>> outputCache;
+        
+        unordered_map<GameObject*, unordered_map<IDType, array<unordered_set<int>, 3>>> triggerToIDMap;
+        array<unordered_map<int, unordered_set<ObjLocPair, ObjLocPairHash>>, 4> IDsToTriggers;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -125,7 +154,45 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return true;
     }
 
-    
+    array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
+
+        array<vector<ObjIDLoc>, 4> result;
+
+        //TODO: implement
+        return result;
+
+    }
+
+    /* loops through every object and for triggers, fill the required maps*/
+    void processEveryObject(){
+
+        // clear the maps
+        m_fields->triggerToIDMap.clear();
+        for (auto& map : m_fields->IDsToTriggers) map.clear();
+
+        for (auto obj : getAllObjects()){
+
+            if (!isObjectTrigger(obj)) continue;
+
+            auto IDsAffectedByTrigger = getObjectsAffectedByTrigger(obj);
+
+            for (int idType = 0; idType < 4; idType++){
+     
+                auto objIDLoc = IDsAffectedByTrigger[idType];
+
+                for (auto trio : objIDLoc){
+
+                    auto id = trio.id;
+                    auto location = trio.location;
+                    auto obj = trio.obj;
+
+                    m_fields->triggerToIDMap[obj][static_cast<IDType>(idType)][location].insert(id);
+                    m_fields->IDsToTriggers[idType][id].insert({obj, location});
+
+                }
+            }
+        }
+    }
 
     unordered_map<int, int> getTriggerPropertyMap(GameObject* obj) {
         
@@ -162,6 +229,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         if (!Mod::get()->getSettingValue<bool>("enable")) return;
 
+        auto& dictionaries = parseFlatSchemaJSON();
+        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
         if (!m_fields->draw) {
             m_fields->draw = CCDrawNode::create();
             m_fields->draw->setBlendFunc({GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA});
@@ -197,8 +267,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             }
 
             cocos2d::ccColor4F linkColor = WHITE;
-            if (TRIGGER_COLORS.contains(link.triggerName)) 
-                linkColor = TRIGGER_COLORS.at(link.triggerName);
+            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[link.source->m_objectID].asString().unwrapOr("unknown");
+
+            if (TRIGGER_COLORS.contains(triggerName)) 
+                linkColor = TRIGGER_COLORS.at(triggerName);
             
             m_fields->draw->drawSegment(
                 fromPos,
@@ -210,11 +282,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
     }
 
-    void removeSpecial(GameObject* obj) {
-
-        m_fields->outputCache.erase(obj);
-        LevelEditorLayer::removeSpecial(obj);
-    }
 
     void removeDeadCircles() {
         int count = m_objects->count();
@@ -276,6 +343,20 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             if (obj->m_objectID == id) return true;
         }
         return false;
+    }
+
+    array<vector<int>, 4> getIDsFromObject(GameObject* obj){
+        
+        array<vector<int>, 4> result;
+        //TODO: implement
+        return result;
+    }
+
+    vector<GameObject*> getObjectsWithID(int id, IDType idType){
+
+        vector<GameObject*> result;
+        //TODO: implement
+        return result;
     }
 
     bool isObjectTrigger(GameObject* obj){
@@ -489,6 +570,15 @@ class $modify(MyEditorUI, EditorUI) {
         m_fields->dragging = false;
     }
 
+    void moveObject(GameObject* obj, CCPoint offset) {
+        EditorUI::moveObject(obj, offset);
+        if (!m_fields->touching) return;
+
+        m_fields->dragging = true;
+        auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
+        editor->drawLinks(editor->m_fields->links);
+    }
+
     bool init(LevelEditorLayer* editorLayer) {
 
         if (!EditorUI::init(editorLayer))
@@ -503,18 +593,6 @@ class $modify(MyEditorUI, EditorUI) {
         return { props[51], props[71] };
     }
 
-    vector<int> const& cachedIDs(GameObject* obj, MyLevelEditorLayer* editor) {
-        auto [it, inserted] = editor->m_fields->outputCache.try_emplace(obj);
-        if (inserted) {
-            auto& sets = parseTriggerIDJSON();
-            it->second = sets.two_output_triggers.contains(obj->m_objectID)
-                ? getTwoOutputIDs(obj, editor)
-                : getAffectedIDs(obj, editor);
-        }
-        return it->second;
-    }
-    
-
     void updateButtons() {
 
         EditorUI::updateButtons();
@@ -522,68 +600,67 @@ class $modify(MyEditorUI, EditorUI) {
         auto selected = this->getSelectedObjects();
         if (!selected) return;
 
-
-        processSelectedObjects(selected);
+        processSelectObjects(selected);
         
     }
 
     /** returns a vector of group IDs affected by this object if it is a trigger */
-    vector<int> getAffectedIDs(GameObject* obj, MyLevelEditorLayer* editor){
+    // vector<int> getAffectedIDs(GameObject* obj, MyLevelEditorLayer* editor){
 
-        vector<int> affectedProperties;
-        vector<int> affectedIDs;
+    //     vector<int> affectedProperties;
+    //     vector<int> affectedIDs;
 
-        int OID = obj->m_objectID;
-        auto OID_key = to_string(OID);
+    //     int OID = obj->m_objectID;
+    //     auto OID_key = to_string(OID);
 
-        auto& dictionaries = parseFlatSchemaJSON();
-        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+    //     auto& dictionaries = parseFlatSchemaJSON();
+    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
-        if (!ID_TO_TRIGGER_NAME_DICT.contains(OID_key)) {
-            return affectedIDs;
-        }
+    //     if (!ID_TO_TRIGGER_NAME_DICT.contains(OID_key)) {
+    //         return affectedIDs;
+    //     }
 
-        auto triggerNameResult = ID_TO_TRIGGER_NAME_DICT[OID_key].asString();
+    //     auto triggerNameResult = ID_TO_TRIGGER_NAME_DICT[OID_key].asString();
 
-        if (!triggerNameResult.ok()) return affectedIDs;
+    //     if (!triggerNameResult.ok()) return affectedIDs;
 
-        std::string triggerName = triggerNameResult.unwrap();
-        auto const& fields = TRIGGER_INFO_DICT[triggerName];
+    //     std::string triggerName = triggerNameResult.unwrap();
+    //     auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
-        // process the special Advanced Random trigger
-        if (triggerName == "AdvancedRandomTrigger"){
-            auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(obj);
-            for (auto const& entry : advRandomTrigger->m_chanceObjects) {
-                affectedIDs.push_back(entry.m_groupID);
-            }
-            return affectedIDs;
-        }
+    //     // process the special Advanced Random trigger
+    //     if (triggerName == "AdvancedRandomTrigger"){
+    //         auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(obj);
+    //         for (auto const& entry : advRandomTrigger->m_chanceObjects) {
+    //             affectedIDs.push_back(entry.m_groupID);
+    //         }
+    //         return affectedIDs;
+    //     }
 
-        for (auto& field : fields["fields"]) {
+    //     for (auto& field : fields["fields"]) {
 
-            auto type = field["type"].asString();
+    //         auto type = field["type"].asString();
 
-            if (type.ok() && 
-                (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
-                    type.unwrap() == "GroupID")) {
+    //         if (type.ok() && 
+    //             (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
+    //                 type.unwrap() == "GroupID")) {
 
-                auto id = field["id"].asInt();
+    //             auto id = field["id"].asInt();
 
-                if (id.ok()) {
-                    affectedProperties.push_back(id.unwrap());
-                }
-            }
-        }
+    //             if (id.ok()) {
+    //                 affectedProperties.push_back(id.unwrap());
+    //             }
+    //         }
+    //     }
 
-        auto propertyMap = editor->getTriggerPropertyMap(obj);
+    //     auto propertyMap = editor->getTriggerPropertyMap(obj);
 
-        for (auto property : affectedProperties){
-            affectedIDs.push_back(propertyMap[property]);
-        }
+    //     for (auto property : affectedProperties){
+    //         affectedIDs.push_back(propertyMap[property]);
+    //     }
 
-        return affectedIDs;
-    }
+    //     return affectedIDs;
+    // }
 
     bool isObjectCollisionBlock(GameObject* obj){
         
@@ -593,191 +670,130 @@ class $modify(MyEditorUI, EditorUI) {
     }
 
     /** adds a link from a given trigger to all objects it affects */
-    void processOneOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, const unordered_set<int>& relevantIDs={},
-    const unordered_set<GameObject*>& relevantObjects={}){
+    // void processOneOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
+    // matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, const unordered_set<int>& relevantIDs={},
+    // const unordered_set<GameObject*>& relevantObjects={}){
 
-        auto OID = obj->m_objectID;
-        auto OID_key = to_string(OID);
+    //     auto OID = obj->m_objectID;
+    //     auto OID_key = to_string(OID);
 
-        // auto affectedIDs = getAffectedIDs(obj, editor);
-        const auto& affectedIDs = cachedIDs(obj, editor);
+    //     // auto affectedIDs = getAffectedIDs(obj, editor);
+    //     const auto& affectedIDs = cachedIDs(obj, editor);
 
-        for (auto ID : affectedIDs){
+    //     for (auto ID : affectedIDs){
 
-            auto affectedObjs = editor->getObjectsInGroup(ID);
-            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
+    //         auto affectedObjs = editor->getObjectsInGroup(ID);
+    //         std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
 
-            if (triggerName == "unknown") continue;
+    //         if (triggerName == "unknown") continue;
 
-            for (auto affectedObj : affectedObjs)
-            {
-                if (useRelevant && 
-                    (!relevantIDs.contains(ID) || !relevantObjects.contains(affectedObj))) continue;
+    //         for (auto affectedObj : affectedObjs)
+    //         {
+    //             if (useRelevant && 
+    //                 (!relevantIDs.contains(ID) || !relevantObjects.contains(affectedObj))) continue;
 
-                Link link = {obj, affectedObj, triggerName, middle};
-                editor->m_fields->links.push_back(link);
-            }   
+    //             Link link = {obj, affectedObj, triggerName, middle};
+    //             editor->m_fields->links.push_back(link);
+    //         }   
     
-        } 
-    }
+    //     } 
+    // }
 
-    /** adds a link from a given trigger to all objects it affects for two-output triggers*/
-    void processTwoOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, 
-    const unordered_set<int>& relevantIDs={},
-    const unordered_set<GameObject*>& relevantObjects={}){
+    // /** adds a link from a given trigger to all objects it affects for two-output triggers*/
+    // void processTwoOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
+    // matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, 
+    // const unordered_set<int>& relevantIDs={},
+    // const unordered_set<GameObject*>& relevantObjects={}){
     
-        if (!obj) return;
+    //     if (!obj) return;
 
-        auto OID = obj->m_objectID;
-        auto OID_key = to_string(OID);
+    //     auto OID = obj->m_objectID;
+    //     auto OID_key = to_string(OID);
 
-        auto const& affectedGroupIDs = cachedIDs(obj, editor);
+    //     auto const& affectedGroupIDs = cachedIDs(obj, editor);
 
-        for (int affectedGroupIDIndex = 0; affectedGroupIDIndex < affectedGroupIDs.size(); affectedGroupIDIndex++){
+    //     for (int affectedGroupIDIndex = 0; affectedGroupIDIndex < affectedGroupIDs.size(); affectedGroupIDIndex++){
 
-            int groupID = affectedGroupIDs[affectedGroupIDIndex];
+    //         int groupID = affectedGroupIDs[affectedGroupIDIndex];
 
-            auto affectedObjs = editor->getObjectsInGroup(groupID);
-            std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
+    //         auto affectedObjs = editor->getObjectsInGroup(groupID);
+    //         std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
 
-            if (triggerName == "unknown") continue;
+    //         if (triggerName == "unknown") continue;
 
-            for (auto affectedObj : affectedObjs)
-            {
-                Location location = affectedGroupIDIndex==0 ? top : bottom;
+    //         for (auto affectedObj : affectedObjs)
+    //         {
+    //             Location location = affectedGroupIDIndex==0 ? top : bottom;
 
-                if (useRelevant && 
-                    (!relevantIDs.contains(groupID) || !relevantObjects.contains(affectedObj))) continue;
+    //             if (useRelevant && 
+    //                 (!relevantIDs.contains(groupID) || !relevantObjects.contains(affectedObj))) continue;
      
-                Link link = {obj, affectedObj, triggerName, location};
-                editor->m_fields->links.push_back(link);
-            }   
-        }
+    //             Link link = {obj, affectedObj, triggerName, location};
+    //             editor->m_fields->links.push_back(link);
+    //         }   
+    //     }
         
-    }
+    // }
 
-    void moveObject(GameObject* obj, CCPoint offset) {
-        EditorUI::moveObject(obj, offset);
-        if (!m_fields->touching) return;
+   
 
-        m_fields->dragging = true;
-        auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
-        editor->drawLinks(editor->m_fields->links);
-    }
+    
 
-    void processSelectedObjects(CCArray* selected){
-
+    void processSelectObjects(CCArray* selected) {
+        
         auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);   
         editor->m_fields->links.clear(); 
 
-        for (auto obj : CCArrayExt<GameObject*>(selected)) {
-            editor->m_fields->outputCache.erase(obj);
-        }
+        // loop over all selected objects
+        for (auto obj : CCArrayExt<GameObject*>(selected)){
 
-        auto& dictionaries = parseFlatSchemaJSON();
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+            // process trigger to obj links
+            if (editor->m_fields->triggerToIDMap.contains(obj)){
 
-        auto& sets = parseTriggerIDJSON();
-        auto& triggers = sets.triggers;
-        auto& one_output_triggers = sets.one_output_triggers;
-        auto& two_output_triggers = sets.two_output_triggers;
+                for (int idType=0; idType<4; idType++){
 
-        unordered_set<int> affectedGroupIDs;
+                    const auto& idArray = editor->m_fields->triggerToIDMap[obj][static_cast<IDType>(idType)];
 
-        unordered_map<int, unordered_set<GameObject*>> affectedBlockIDMap;
-        unordered_map<int, unordered_set<GameObject*>> blockIDMap;
+                    for (int location = 0; location < 3; location++){
+                        const auto& affectedIDs = idArray[location];
 
-        unordered_map<int, unordered_set<GameObject*>> affectedTimerIDMap;
-        unordered_map<int, unordered_set<GameObject*>> timerIDMap;
-        
-        unordered_set<GameObject*> selectedSet;
+                        for (auto affectedID : affectedIDs){
 
-        // process selected objects
-        for (auto obj : CCArrayExt<GameObject*>(selected)) {
-
-            selectedSet.insert(obj);
-
-            auto OID = obj->m_objectID;
-
-            // handle collision blocks
-            if (isObjectCollisionBlock(obj)){
-                int blockID = static_cast<EffectGameObject*>(obj)->m_itemID;
-                blockIDMap[blockID].insert(obj);
-            }
-
-            // process triggers
-            if (triggers.contains(OID)){
-                
-                if (!two_output_triggers.contains(OID)){
-                    processOneOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT);
-                }
-                else{
-                    processTwoOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT);
-                }   
-
-                if (isAffectableByBlockID(obj)){
-                    
-                    unordered_set<int> blockIDs = getBlockIDOfCollisionTrigger(obj);
-                    for (auto ID : blockIDs){
-                        affectedBlockIDMap[ID].insert(obj);
-                    }
-                }
-            }
-            
-            if (obj->m_groups){
-                for (int i=0; i<obj->m_groupCount; i++){
-                    affectedGroupIDs.insert(obj->m_groups->at(i));   
-                }
-            }
-        }
-        
-        for (auto obj : editor->getAllObjects()){
-
-            if (isObjectCollisionBlock(obj)){
-                int blockID = static_cast<EffectGameObject*>(obj)->m_itemID;
-                if (affectedBlockIDMap.contains(blockID)){
-                    for (auto trigger : affectedBlockIDMap[blockID]){
-                        Link link = {obj, trigger, "CollisionBlock", 
-                        middle};
-                        editor->m_fields->links.push_back(link);
-                    }
-                }
-            }
-
-            if (editor->isObjectTrigger(obj)){
-
-                if (isAffectableByBlockID(obj)){
-
-                    unordered_set<int> blockIDs = getBlockIDOfCollisionTrigger(obj);
-
-                    for (int blockID : blockIDs){
-                        if (blockIDMap.contains(blockID)){
-
-                            // log::info("blockIDMap[blockID].size() : {}", blockIDMap[blockID].size());
-
-                            for (auto collisionBlock: blockIDMap[blockID]){
-                                Link link = {collisionBlock, obj, "CollisionBlock", 
-                                middle};
+                        auto affectedObjects = editor->getObjectsWithID(
+                                affectedID, static_cast<IDType>(idType));
+                        
+                            for (auto affectedObj : affectedObjects){
+                                Link link = {obj, affectedObj, static_cast<Location>(location)};
                                 editor->m_fields->links.push_back(link);
-                            }
+                            } 
+                        }
+                    }
+                    
+                }
+            }
+            // process obj to trigger links
+            else{
+                array<vector<int>, 4> objectIDs = editor->getIDsFromObject(obj);
+
+                for (int idType=0; idType<4; idType++){
+                    
+                    const auto& IDs = objectIDs[static_cast<IDType>(idType)];
+                    for (auto id : IDs){
+
+                        const auto& triggersAffectingThisID = editor->m_fields->IDsToTriggers[idType][id];
+
+                        for (const auto& triggerLocationPair : triggersAffectingThisID){
+
+                            auto location = triggerLocationPair.location;
+                            auto trigger = triggerLocationPair.obj;
+
+                            Link link = {trigger, obj, location};
+                            editor->m_fields->links.push_back(link);
                         }
                     }
                 }
-
-                if (!two_output_triggers.contains(obj->m_objectID)){
-                    processOneOutputTrigger(obj, editor, ID_TO_TRIGGER_NAME_DICT, 
-                        true, affectedGroupIDs, selectedSet);
-                }
-                else{
-                    processTwoOutputTrigger(obj, editor, 
-                        ID_TO_TRIGGER_NAME_DICT, true, affectedGroupIDs, 
-                        selectedSet);
-                } 
             }
         }
-
 
         editor->drawLinks(editor->m_fields->links);
     }
@@ -790,11 +806,9 @@ class $modify(MySetupTriggerPopup, SetupTriggerPopup) {
 
         geode::Loader::get()->queueInMainThread([] {
             if (auto editor = LevelEditorLayer::get()) {
-                static_cast<MyLevelEditorLayer*>(editor)->m_fields->outputCache.clear();
+                // static_cast<MyLevelEditorLayer*>(editor)->m_fields->outputCache.clear();
                 editor->m_editorUI->updateButtons();
             }
         });
     }
-
-
 };

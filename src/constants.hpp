@@ -166,6 +166,7 @@ namespace constants {
 
     inline const unordered_map<std::string, cocos2d::ccColor4F> TRIGGER_COLORS = {
 
+        {"unknown", WHITE},
         {"BlueTeleportal", CYAN},
         {"PulseTrigger", YELLOW},
         {"AlphaTrigger", CYAN},
