@@ -66,6 +66,13 @@ unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
 }
 
+bool isObjectCollisionBlock(GameObject* obj){
+    
+    if (!obj) return false;
+    
+    return (obj->m_objectID == COLLISION_BLOCK_OID);
+}
+
 enum Location{
     top,
     middle,
@@ -150,17 +157,90 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         }
 
+        processEveryObject();
+
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
     }
 
     array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
 
+        //TODO: ammend this method to add blockId, timerID and itemID
+
+        // log::info("trigger oid: {}", trigger->m_objectID);
+
         array<vector<ObjIDLoc>, 4> result;
 
-        //TODO: implement
-        return result;
+        if (!isObjectTrigger(trigger)) return result;
 
+        auto& dictionaries = parseFlatSchemaJSON();
+        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+
+        const auto& triggerIDSets = parseTriggerIDJSON();
+        const auto& triggers = triggerIDSets.triggers;
+        const auto& one_output_triggers = triggerIDSets.one_output_triggers;
+        const auto& two_output_triggers = triggerIDSets.two_output_triggers;
+        const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
+
+        // log::info("ID_TO_TRIGGER_NAME_DICT: {}", ID_TO_TRIGGER_NAME_DICT);
+
+        std::string oid_key = to_string(trigger->m_objectID); 
+
+        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+        if (triggerName == "unknown"){
+            log::error("error, trigger name is unknown");
+        }
+
+        auto const& fields = TRIGGER_INFO_DICT[triggerName];
+
+        // handle special case: Advanced Random Trigger
+        if (triggerName == "AdvancedRandomTrigger"){
+            auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
+
+            for (auto const& entry : advRandomTrigger->m_chanceObjects) {
+
+                int groupID = entry.m_groupID;
+                auto objects = getObjectsWithID(groupID, GROUP);
+
+                for (auto obj : objects){
+                    result[0].push_back({obj, groupID, middle});
+                }
+            }
+        }
+        // Handle the rest of the triggers
+        else{
+
+            vector<int> affectedProperties;
+
+            for (auto& field : fields["fields"]){
+                auto type = field["type"].asString();
+
+                if (type.ok() && 
+                    (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
+                        type.unwrap() == "GroupID")) {
+
+                    auto id = field["id"].asInt();
+
+                    if (id.ok()) {
+                        affectedProperties.push_back(id.unwrap());
+                    }
+                }
+            }
+
+            auto propertyMap = getTriggerPropertyMap(trigger);
+
+            for (auto property : affectedProperties){
+                int groupID = propertyMap[property];
+                auto objects = getObjectsWithID(groupID, GROUP);
+
+                for (auto obj : objects){
+                    result[0].push_back({obj, groupID, middle});
+                }
+            }
+        }
+
+        return result;
     }
 
     /* loops through every object and for triggers, fill the required maps*/
@@ -348,14 +428,38 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     array<vector<int>, 4> getIDsFromObject(GameObject* obj){
         
         array<vector<int>, 4> result;
-        //TODO: implement
+
+        for (auto groupID : getGroupIDs(obj)){
+            result[0].push_back(groupID);
+        }
+        
+        if (isObjectCollisionBlock(obj)){
+            int blockID = static_cast<EffectGameObject*>(obj)->m_itemID;
+            result[1].push_back(blockID);
+        }
+
+        if (isObjectItem(obj)){
+            int itemID = getItemID(obj);
+            result[2].push_back(itemID);
+        }
+
+        if (isObjectTimer(obj)){
+            int timerID = getItemID(obj);
+            result[3].push_back(timerID);
+        }
+
         return result;
     }
 
     vector<GameObject*> getObjectsWithID(int id, IDType idType){
 
+        //TODO: implement this for itemID, timerID and blockID
         vector<GameObject*> result;
-        //TODO: implement
+    
+        if (idType == GROUP){
+            result = getObjectsInGroup(id);
+        }
+       
         return result;
     }
 
@@ -397,7 +501,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         bool points   = special == -2;
         bool attempts = special == -3;
 
-        if (mainTime  || points || attempts) return false;
+        if (mainTime || points || attempts) return false;
 
         return (!timeCounter);
     }
@@ -603,141 +707,6 @@ class $modify(MyEditorUI, EditorUI) {
         processSelectObjects(selected);
         
     }
-
-    /** returns a vector of group IDs affected by this object if it is a trigger */
-    // vector<int> getAffectedIDs(GameObject* obj, MyLevelEditorLayer* editor){
-
-    //     vector<int> affectedProperties;
-    //     vector<int> affectedIDs;
-
-    //     int OID = obj->m_objectID;
-    //     auto OID_key = to_string(OID);
-
-    //     auto& dictionaries = parseFlatSchemaJSON();
-    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
-
-    //     if (!ID_TO_TRIGGER_NAME_DICT.contains(OID_key)) {
-    //         return affectedIDs;
-    //     }
-
-    //     auto triggerNameResult = ID_TO_TRIGGER_NAME_DICT[OID_key].asString();
-
-    //     if (!triggerNameResult.ok()) return affectedIDs;
-
-    //     std::string triggerName = triggerNameResult.unwrap();
-    //     auto const& fields = TRIGGER_INFO_DICT[triggerName];
-
-    //     // process the special Advanced Random trigger
-    //     if (triggerName == "AdvancedRandomTrigger"){
-    //         auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(obj);
-    //         for (auto const& entry : advRandomTrigger->m_chanceObjects) {
-    //             affectedIDs.push_back(entry.m_groupID);
-    //         }
-    //         return affectedIDs;
-    //     }
-
-    //     for (auto& field : fields["fields"]) {
-
-    //         auto type = field["type"].asString();
-
-    //         if (type.ok() && 
-    //             (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
-    //                 type.unwrap() == "GroupID")) {
-
-    //             auto id = field["id"].asInt();
-
-    //             if (id.ok()) {
-    //                 affectedProperties.push_back(id.unwrap());
-    //             }
-    //         }
-    //     }
-
-    //     auto propertyMap = editor->getTriggerPropertyMap(obj);
-
-    //     for (auto property : affectedProperties){
-    //         affectedIDs.push_back(propertyMap[property]);
-    //     }
-
-    //     return affectedIDs;
-    // }
-
-    bool isObjectCollisionBlock(GameObject* obj){
-        
-        if (!obj) return false;
-        
-        return (obj->m_objectID == COLLISION_BLOCK_OID);
-    }
-
-    /** adds a link from a given trigger to all objects it affects */
-    // void processOneOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    // matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, const unordered_set<int>& relevantIDs={},
-    // const unordered_set<GameObject*>& relevantObjects={}){
-
-    //     auto OID = obj->m_objectID;
-    //     auto OID_key = to_string(OID);
-
-    //     // auto affectedIDs = getAffectedIDs(obj, editor);
-    //     const auto& affectedIDs = cachedIDs(obj, editor);
-
-    //     for (auto ID : affectedIDs){
-
-    //         auto affectedObjs = editor->getObjectsInGroup(ID);
-    //         std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
-
-    //         if (triggerName == "unknown") continue;
-
-    //         for (auto affectedObj : affectedObjs)
-    //         {
-    //             if (useRelevant && 
-    //                 (!relevantIDs.contains(ID) || !relevantObjects.contains(affectedObj))) continue;
-
-    //             Link link = {obj, affectedObj, triggerName, middle};
-    //             editor->m_fields->links.push_back(link);
-    //         }   
-    
-    //     } 
-    // }
-
-    // /** adds a link from a given trigger to all objects it affects for two-output triggers*/
-    // void processTwoOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    // matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, 
-    // const unordered_set<int>& relevantIDs={},
-    // const unordered_set<GameObject*>& relevantObjects={}){
-    
-    //     if (!obj) return;
-
-    //     auto OID = obj->m_objectID;
-    //     auto OID_key = to_string(OID);
-
-    //     auto const& affectedGroupIDs = cachedIDs(obj, editor);
-
-    //     for (int affectedGroupIDIndex = 0; affectedGroupIDIndex < affectedGroupIDs.size(); affectedGroupIDIndex++){
-
-    //         int groupID = affectedGroupIDs[affectedGroupIDIndex];
-
-    //         auto affectedObjs = editor->getObjectsInGroup(groupID);
-    //         std::string triggerName = ID_TO_TRIGGER_NAME_DICT[OID_key].asString().unwrapOr("unknown");
-
-    //         if (triggerName == "unknown") continue;
-
-    //         for (auto affectedObj : affectedObjs)
-    //         {
-    //             Location location = affectedGroupIDIndex==0 ? top : bottom;
-
-    //             if (useRelevant && 
-    //                 (!relevantIDs.contains(groupID) || !relevantObjects.contains(affectedObj))) continue;
-     
-    //             Link link = {obj, affectedObj, triggerName, location};
-    //             editor->m_fields->links.push_back(link);
-    //         }   
-    //     }
-        
-    // }
-
-   
-
-    
 
     void processSelectObjects(CCArray* selected) {
         
