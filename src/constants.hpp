@@ -133,6 +133,7 @@ namespace constants {
     };
 
     const int COLLISION_BLOCK_OID = 1816;
+    const int COUNTER_OID = 1615;
 
     const float PI = 3.141592f;
     const int TRIGGER_RADIUS = 10.f;

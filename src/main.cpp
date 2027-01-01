@@ -66,10 +66,26 @@ unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
 }
 
+
+
 enum Location{
     top,
     middle,
     bottom
+};
+
+enum class IDKind { 
+    Group, 
+    Block, 
+    Item, 
+    Timer 
+};
+
+struct IDRef {
+    IDKind kind;
+    int id;
+    bool isOutput;           
+    Location location = middle; 
 };
 
 struct Link{
@@ -96,6 +112,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         Ref<CCDrawNode> draw;
         unordered_map<GameObject*, Ref<CCNode>> circles;
         int lastCount = -1;
+        unordered_map<GameObject*, vector<IDRef>> outputCache;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -110,20 +127,13 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         for (auto obj : allObj){
             addCircle(obj, 1);
 
-            // log::info("collider result: {}", getBlockIDOfCollisionTrigger(obj));
-
-            // auto trigger = static_cast<EffectGameObject*>(obj);
-            // int blockA = trigger->m_itemID;
-            // int blockB = trigger->m_itemID2;
-
-            // log::info("block a: {}", blockA);
-            // log::info("block b: {}", blockB);
-
         }
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
     }
+
+    
 
     unordered_map<int, int> getTriggerPropertyMap(GameObject* obj) {
         
@@ -134,7 +144,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         std::string data = obj->getSaveString(this);
         auto parts = geode::utils::string::split(data, ",");
 
-        // log::info("--- object {} ---", obj->m_objectID);
 
         for (size_t i = 0; i + 1 < parts.size(); i += 2) {
 
@@ -209,6 +218,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
     }
 
+    void removeSpecial(GameObject* obj) {
+
+        m_fields->outputCache.erase(obj);
+        LevelEditorLayer::removeSpecial(obj);
+    }
+
     void removeDeadCircles() {
         int count = m_objects->count();
         if (count == m_fields->lastCount) return;  // nothing added or removed
@@ -278,6 +293,48 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         return triggers.contains(obj->m_objectID);
 
+    }
+
+    bool isObjectTimer(GameObject* obj){
+        
+        if (!obj || obj->m_objectID != COUNTER_OID) return false;
+        auto counter = static_cast<LabelGameObject*>(obj);
+
+        bool timeCounter = counter->m_isTimeCounter;  
+        int special = counter->m_shownSpecial;   
+
+        bool mainTime = special == -1;
+        bool points   = special == -2;
+        bool attempts = special == -3;
+
+        if (mainTime  || points || attempts) return false;
+
+        return timeCounter;
+    }
+
+    bool isObjectItem(GameObject* obj){
+
+        if (!obj || obj->m_objectID != COUNTER_OID) return false;
+        auto counter = static_cast<LabelGameObject*>(obj);
+
+        bool timeCounter = counter->m_isTimeCounter;  
+        int special = counter->m_shownSpecial;   
+
+        bool mainTime = special == -1;
+        bool points   = special == -2;
+        bool attempts = special == -3;
+
+        if (mainTime  || points || attempts) return false;
+
+        return (!timeCounter);
+    }
+
+    /** returns the item ID if the given object is a counter or timer , or -1 otherwise*/
+    int getItemID(GameObject* obj){
+        if (!obj || obj->m_objectID != COUNTER_OID) return -1;
+        auto counter = static_cast<LabelGameObject*>(obj);
+
+        return counter->m_itemID;
     }
 
     void syncCircles() {
@@ -417,6 +474,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
 class $modify(MyEditorUI, EditorUI) {
 
+    
 
     bool init(LevelEditorLayer* editorLayer) {
 
@@ -426,6 +484,22 @@ class $modify(MyEditorUI, EditorUI) {
 
         return true;
     }
+
+    vector<int> getTwoOutputIDs(GameObject* obj, MyLevelEditorLayer* editor) {
+        auto props = editor->getTriggerPropertyMap(obj);
+        return { props[51], props[71] };
+    }
+
+    vector<int> const& cachedIDs(GameObject* obj, MyLevelEditorLayer* editor) {
+        auto [it, inserted] = editor->m_fields->outputCache.try_emplace(obj);
+        if (inserted) {
+            auto& sets = parseTriggerIDJSON();
+            it->second = sets.two_output_triggers.contains(obj->m_objectID)
+                ? getTwoOutputIDs(obj, editor)
+                : getAffectedIDs(obj, editor);
+        }
+        return it->second;
+    }unordered_map<GameObject*, vector<IDRef>> outputCache;
 
     void updateButtons() {
 
@@ -497,15 +571,23 @@ class $modify(MyEditorUI, EditorUI) {
         return affectedIDs;
     }
 
+    bool isObjectCollisionBlock(GameObject* obj){
+        
+        if (!obj) return false;
+        
+        return (obj->m_objectID == COLLISION_BLOCK_OID);
+    }
+
     /** adds a link from a given trigger to all objects it affects */
     void processOneOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, unordered_set<int> relevantIDs={},
-    unordered_set<GameObject*> relevantObjects={}){
+    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, const unordered_set<int>& relevantIDs={},
+    const unordered_set<GameObject*>& relevantObjects={}){
 
         auto OID = obj->m_objectID;
         auto OID_key = to_string(OID);
 
-        auto affectedIDs = getAffectedIDs(obj, editor);
+        // auto affectedIDs = getAffectedIDs(obj, editor);
+        const auto& affectedIDs = cachedIDs(obj, editor);
 
         for (auto ID : affectedIDs){
 
@@ -526,47 +608,18 @@ class $modify(MyEditorUI, EditorUI) {
         } 
     }
 
-    bool isObjectCollisionBlock(GameObject* obj){
-        
-        if (!obj) return false;
-        
-        return (obj->m_objectID == COLLISION_BLOCK_OID);
-    }
-
     /** adds a link from a given trigger to all objects it affects for two-output triggers*/
     void processTwoOutputTrigger(GameObject* obj, MyLevelEditorLayer* editor,
-    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, unordered_set<int> relevantIDs={},
-    unordered_set<GameObject*> relevantObjects={}){
+    matjson::Value const& ID_TO_TRIGGER_NAME_DICT, bool useRelevant=false, 
+    const unordered_set<int>& relevantIDs={},
+    const unordered_set<GameObject*>& relevantObjects={}){
     
         if (!obj) return;
 
         auto OID = obj->m_objectID;
         auto OID_key = to_string(OID);
 
-        // auto affectedIDs = getAffectedIDs(obj, editor);
-        std::string save = obj->getSaveString(m_editorLayer);
-        auto parts = geode::utils::string::split(save, ",");
-        
-        const int topPropertyID = 51;
-        const int bottomPropertyID = 71;
-
-        array<int, 2> propertyIDs = {topPropertyID, bottomPropertyID};
-        array<int, 2> affectedGroupIDs = {0, 0};
-
-        // grab the group IDs corresponding to top and bottom respectively
-        for (int propertyIDIndex = 0; propertyIDIndex < propertyIDs.size(); propertyIDIndex++){
-
-            for (size_t i = 0; i + 1 < parts.size(); i += 2) {
-                if (parts[i] == std::to_string(propertyIDs[propertyIDIndex])){
-                    std::string val = parts[i + 1];
-                    auto groupIDResult = geode::utils::numFromString<int>(val);
-
-                    if (groupIDResult.ok()){
-                        affectedGroupIDs[propertyIDIndex] = groupIDResult.unwrap();
-                    }
-                }
-            }
-        }
+        auto const& affectedGroupIDs = cachedIDs(obj, editor);
 
         for (int affectedGroupIDIndex = 0; affectedGroupIDIndex < affectedGroupIDs.size(); affectedGroupIDIndex++){
 
@@ -596,6 +649,10 @@ class $modify(MyEditorUI, EditorUI) {
         auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);   
         editor->m_fields->links.clear(); 
 
+        for (auto obj : CCArrayExt<GameObject*>(selected)) {
+            editor->m_fields->outputCache.erase(obj);
+        }
+
         auto& dictionaries = parseFlatSchemaJSON();
         auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
@@ -608,6 +665,9 @@ class $modify(MyEditorUI, EditorUI) {
 
         unordered_map<int, unordered_set<GameObject*>> affectedBlockIDMap;
         unordered_map<int, unordered_set<GameObject*>> blockIDMap;
+
+        unordered_map<int, unordered_set<GameObject*>> affectedTimerIDMap;
+        unordered_map<int, unordered_set<GameObject*>> timerIDMap;
         
         unordered_set<GameObject*> selectedSet;
 
@@ -707,6 +767,7 @@ class $modify(MySetupTriggerPopup, SetupTriggerPopup) {
 
         geode::Loader::get()->queueInMainThread([] {
             if (auto editor = LevelEditorLayer::get()) {
+                static_cast<MyLevelEditorLayer*>(editor)->m_fields->outputCache.clear();
                 editor->m_editorUI->updateButtons();
             }
         });
