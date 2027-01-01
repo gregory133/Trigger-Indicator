@@ -74,20 +74,6 @@ enum Location{
     bottom
 };
 
-enum class IDKind { 
-    Group, 
-    Block, 
-    Item, 
-    Timer 
-};
-
-struct IDRef {
-    IDKind kind;
-    int id;
-    bool isOutput;           
-    Location location = middle; 
-};
-
 struct Link{
     Ref<GameObject> source;
     Ref<GameObject> dest;
@@ -112,7 +98,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         Ref<CCDrawNode> draw;
         unordered_map<GameObject*, Ref<CCNode>> circles;
         int lastCount = -1;
-        unordered_map<GameObject*, vector<IDRef>> outputCache;
+        unordered_map<GameObject*, vector<int>> outputCache;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -499,7 +485,8 @@ class $modify(MyEditorUI, EditorUI) {
                 : getAffectedIDs(obj, editor);
         }
         return it->second;
-    }unordered_map<GameObject*, vector<IDRef>> outputCache;
+    }
+    
 
     void updateButtons() {
 
