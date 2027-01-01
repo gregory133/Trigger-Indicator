@@ -46,6 +46,26 @@ bool isAffectableByBlockID(GameObject* obj){
     return (affectable_by_blockid_triggers.contains(OID));
 
 }
+
+bool isAffectableByTimerID(GameObject* obj){
+
+    int OID = obj->m_objectID;
+    auto& sets = parseTriggerIDJSON();
+    auto& affectable_by_timerid_triggers = sets.affectable_by_timerid_triggers;
+
+    return (affectable_by_timerid_triggers.contains(OID));
+}
+
+bool isAffectableByItemID(GameObject* obj){
+
+    int OID = obj->m_objectID;
+    auto& sets = parseTriggerIDJSON();
+    auto& affectable_by_itemid_triggers = sets.affectable_by_itemid_triggers;
+
+    return (affectable_by_itemid_triggers.contains(OID));
+
+}
+
 /** returns a pair of blockIDs. P1/P2 will both be represented as -1 */
 unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
@@ -71,11 +91,22 @@ unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
 }
 
+
+
+
 bool isObjectCollisionBlock(GameObject* obj){
     
     if (!obj) return false;
     
     return (obj->m_objectID == COLLISION_BLOCK_OID);
+}
+
+bool isObjectCountLabel(GameObject* obj){
+
+    if (!obj) return false;
+    
+    return (obj->m_objectID == COUNT_LABEL_OID);
+
 }
 
 enum Location{
@@ -91,6 +122,10 @@ enum IDType{
     TIMER
 };
 
+struct ItemOrTimerRefs{
+    vector<int> items;
+    vector<int> timers;
+};
 
 struct Link{
     Ref<GameObject> source;
@@ -141,6 +176,10 @@ struct ObjIDLocHash {
     }
 };
 
+
+
+
+
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     struct Fields {
@@ -155,6 +194,8 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         array<unordered_map<int, unordered_set<ObjLocPair, ObjLocPairHash>>, 4> IDsToTriggers;
 
         unordered_map<int, unordered_set<Ref<GameObject>>> blockIDToCollisionBlocks;
+        unordered_map<int, unordered_set<Ref<GameObject>>> timerIDToCounters;
+        unordered_map<int, unordered_set<Ref<GameObject>>> itemIDToCounters;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -164,12 +205,72 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
         auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
-        auto allObj = getAllObjects();
 
-        
+        for (auto obj : getAllObjects()){
+            // log::info("id: {}", obj->m_objectID);
+            auto ItemAndTimerID = getItemAndTimerIDs(obj);
+            log::info("items: {}", ItemAndTimerID.items);
+            log::info("timers: {}", ItemAndTimerID.timers);
+        }
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
+    }
+
+    bool isItemPersistTimer(GameObject* obj) {
+        if (!obj || obj->m_objectID != 3641) return false;
+
+        auto props = getTriggerPropertyMap(obj);
+        return props[494] == 1;
+    }
+
+    //TODO: check correctness of this
+    ItemOrTimerRefs getItemAndTimerIDs(GameObject* obj) {
+        ItemOrTimerRefs refs;
+        if (!obj) return refs;
+
+        auto add = [&](int id, int mode) {
+            if (id <= 0) return;
+            if (mode == 2) refs.timers.push_back(id);
+            else if (mode == 1) refs.items.push_back(id);
+        };
+
+        switch (obj->m_objectID) {
+            case 3614:   // Time
+            case 3615:   // Time Event
+            case 3617:   // Time Control
+                add(static_cast<EffectGameObject*>(obj)->m_itemID, 2);
+                break;
+
+            case 1611:   // Count
+            case 1811:   // Instant Count
+            case 3641:   // Item Persist (see note)
+                add(static_cast<EffectGameObject*>(obj)->m_itemID, isItemPersistTimer(obj) ? 2 : 1);
+                break;
+
+            case 3619:   // Item Edit
+            case 3620: { // Item Compare
+                auto trigger = static_cast<ItemTriggerGameObject*>(obj);
+                add(trigger->m_itemID, trigger->m_item1Mode);
+                add(trigger->m_itemID2, trigger->m_item2Mode);
+
+                if (obj->m_objectID == 3619) {
+                    add(trigger->m_targetGroupID, trigger->m_targetItemMode);
+                }
+                break;
+            }
+            case 1615: { // Count label
+                auto label = static_cast<LabelGameObject*>(obj);
+
+                // a special value is shown, so no ID is used
+                if (label->m_shownSpecial != 0) break;
+
+                add(label->m_itemID, label->m_isTimeCounter ? 2 : 1);
+                break;
+            }
+        }
+
+        return refs;
     }
 
     std::string dumpTriggerMap() {
@@ -230,6 +331,39 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return out;
     }
 
+    using IDToCounters = std::unordered_map<int, std::unordered_set<Ref<GameObject>>>;
+
+    std::string dumpCounterMap(std::string_view name, IDToCounters const& map) {
+        std::string out = fmt::format("{}: {} IDs\n", name, map.size());
+
+        for (auto const& [id, objects] : map) {
+            out += fmt::format("ID {} ({} objects)\n", id, objects.size());
+
+            for (auto const& ref : objects) {
+                GameObject* obj = ref.data();
+                if (!obj) {
+                    out += "  <null>\n";
+                    continue;
+                }
+
+                out += fmt::format(
+                    "  ptr={}, objectID={}, pos=({}, {})\n",
+                    fmt::ptr(obj),
+                    obj->m_objectID,
+                    obj->getPositionX(),
+                    obj->getPositionY()
+                );
+            }
+        }
+
+        return out;
+    }
+
+    std::string dumpCounters() {
+        return "\n" + dumpCounterMap("timerIDToCounters", m_fields->timerIDToCounters)
+            + dumpCounterMap("itemIDToCounters", m_fields->itemIDToCounters);
+    }
+
     void handleObjectDeletion(GameObject* object){
 
         if (m_fields->triggerToIDMap.contains(object)){
@@ -260,6 +394,23 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 }
             }
         }
+        if (isObjectCountLabel(object)){
+            for (const auto& pair : m_fields->itemIDToCounters) {
+                auto itemID = pair.first;
+                
+                if (m_fields->itemIDToCounters[itemID].contains(object)){
+                    m_fields->itemIDToCounters[itemID].erase(object);
+                }
+            }
+            for (const auto& pair : m_fields->timerIDToCounters) {
+                auto timerID = pair.first;
+                
+                if (m_fields->timerIDToCounters[timerID].contains(object)){
+                    m_fields->timerIDToCounters[timerID].erase(object);
+                }
+            }
+        }
+        
     }
 
     void handleObjectAddition(GameObject* object){
@@ -278,7 +429,17 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             int blockID = getBlockID(object);
             m_fields->blockIDToCollisionBlocks[blockID].insert(object);
         }
+        if (isObjectCountLabel(object)){
+           
+            const auto& itemOrTimerIDs = getItemAndTimerIDs(object);
 
+            for (auto& itemID : itemOrTimerIDs.items){
+                m_fields->itemIDToCounters[itemID].insert(object);
+            } 
+            for (auto& timerID : itemOrTimerIDs.timers){
+                m_fields->timerIDToCounters[timerID].insert(object);
+            }     
+        }
     }
 
     void addSpecial(GameObject* object) {
@@ -302,11 +463,8 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         
     }
 
-
     array<vector<IDLocPair>, 4> getIDsAffectedByTrigger(GameObject* trigger){
      
-        //TODO: ammend this method to add blockId, timerID and itemID
-
         array<vector<IDLocPair>, 4> result;
 
         if (!isObjectTrigger(trigger)) return result;
@@ -381,9 +539,27 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             }
         }
 
-        for (int blockID : getBlockIDOfCollisionTrigger(trigger)) {
-            result[BLOCK].push_back({blockID, middle});
+        if (isAffectableByBlockID(trigger)){
+            for (int blockID : getBlockIDOfCollisionTrigger(trigger)) {
+                result[BLOCK].push_back({blockID, middle});
+            }
         }
+        if (isAffectableByItemID(trigger) || isAffectableByTimerID(trigger)){
+
+            const auto& itemsOrTimers = getItemAndTimerIDs(trigger);
+
+            const auto& items = itemsOrTimers.items;
+            const auto& timers = itemsOrTimers.timers;
+
+            for (auto itemID : items){
+                result[ITEM].push_back({itemID, middle});
+            }
+
+            for (auto timerID : timers){
+                result[TIMER].push_back({timerID, middle});
+            }
+        }
+        
 
         return result;
 
@@ -515,22 +691,22 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         array<vector<int>, 4> result;
 
         for (auto groupID : getGroupIDs(obj)){
-            result[0].push_back(groupID);
+            result[GROUP].push_back(groupID);
         }
         
         if (isObjectCollisionBlock(obj)){
             int blockID = static_cast<EffectGameObject*>(obj)->m_itemID;
-            result[1].push_back(blockID);
+            result[BLOCK].push_back(blockID);
         }
 
-        if (isObjectItem(obj)){
-            int itemID = getItemID(obj);
-            result[2].push_back(itemID);
-        }
-
-        if (isObjectTimer(obj)){
+        if (isCounterTimer(obj)){
             int timerID = getItemID(obj);
-            result[3].push_back(timerID);
+            result[TIMER].push_back(timerID);
+        }
+
+        if (isCounterItem(obj)){
+            int itemID = getItemID(obj);
+            result[ITEM].push_back(itemID);
         }
 
         return result;
@@ -540,13 +716,13 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         handleObjectDeletion(object);
         handleObjectAddition(object);
 
-        log::info("dumpCollisionBlocks: {}", dumpCollisionBlocks());
-
+        // log::info("dumpCollisionBlocks: {}", dumpCollisionBlocks());
+        log::info("dumpCounters: {}", dumpCounters());
     }
 
     vector<GameObject*> getObjectsWithID(int id, IDType idType){
 
-        //TODO: implement this for itemID, timerID and blockID
+       
         vector<GameObject*> result;
     
         if (idType == GROUP){
@@ -554,6 +730,16 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
         else if (idType == BLOCK){
             for (auto& obj : m_fields->blockIDToCollisionBlocks[id]){
+                result.push_back(obj);
+            }
+        }
+        else if (idType == ITEM){
+            for (auto& obj : m_fields->itemIDToCounters[id]){
+                result.push_back(obj);
+            }
+        }
+        else if (idType == TIMER){
+            for (auto& obj : m_fields->timerIDToCounters[id]){
                 result.push_back(obj);
             }
         }
@@ -570,7 +756,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     }
 
-    bool isObjectTimer(GameObject* obj){
+    bool isCounterTimer(GameObject* obj){
         
         if (!obj || obj->m_objectID != COUNTER_OID) return false;
         auto counter = static_cast<LabelGameObject*>(obj);
@@ -587,7 +773,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return timeCounter;
     }
 
-    bool isObjectItem(GameObject* obj){
+    bool isCounterItem(GameObject* obj){
 
         if (!obj || obj->m_objectID != COUNTER_OID) return false;
         auto counter = static_cast<LabelGameObject*>(obj);
@@ -620,7 +806,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return collisionBlock->m_itemID;
     }
 
-
     void syncCircles() {
         int count = m_objects->count();
         if (count == m_fields->lastCount) return;
@@ -631,7 +816,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             if (isObjectTrigger(obj)) m_fields->triggers.push_back(obj);
         }
     }
-
 
     void updateCircles(float) {
         syncCircles();
@@ -684,8 +868,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         return info;
     }
-
-    
 
     vector<int> getGroupIDs(GameObject* obj){
 
@@ -870,8 +1052,8 @@ class $modify(MyEditorUI, EditorUI) {
                         
                             for (auto affectedObj : affectedObjects){
 
-                                auto& source = (idType == BLOCK) ? affectedObj : obj;
-                                auto& dest = (idType == BLOCK) ? obj : affectedObj;
+                                auto& source = (idType == GROUP) ? obj : affectedObj;
+                                auto& dest = (idType == GROUP) ? affectedObj : obj;
 
                                 Link link = {source, dest, static_cast<Location>(location)};
                                 editor->m_fields->links.push_back(link);
@@ -896,8 +1078,8 @@ class $modify(MyEditorUI, EditorUI) {
                         auto location = triggerLocationPair.location;
                         auto trigger = triggerLocationPair.obj;
 
-                        auto& source = (idType == BLOCK) ? obj : trigger;
-                        auto& dest = (idType == BLOCK) ? trigger : obj;
+                        auto& source = (idType == GROUP) ? trigger : obj;
+                        auto& dest = (idType == GROUP) ? obj : trigger;
 
                         Link link = {source, dest, location};
                         editor->m_fields->links.push_back(link);

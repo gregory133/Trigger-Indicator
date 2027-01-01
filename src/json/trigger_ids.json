@@ -116,5 +116,20 @@
   "affectable_by_blockid" : [
     3609, 
     1815
+  ],
+  "affectable_by_timerid" : [
+    3614,
+    3617,
+    3615,
+    3620,
+    3619,
+    3641
+  ],
+  "affectable_by_itemid" : [
+    3620,
+    3619,
+    3641,
+    1611,
+    1811
   ]
 }

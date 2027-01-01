@@ -37,6 +37,7 @@ namespace constants {
     const int ID1_PROPERTY = 51;
     const int ID2_PROPERTY = 71;
 
+    const int COUNT_LABEL_OID = 1615;
     const int COLLISION_BLOCK_OID = 1816;
     const int COUNTER_OID = 1615;
 
@@ -83,7 +84,7 @@ namespace constants {
         {"FollowTrigger", CRIMSON},
         {"AnimateTrigger", GREEN},
         {"TouchTrigger", GREEN},
-        {"CountTrigger", LIGHT_PINK},
+        {"CountTrigger", GREEN},
         {"StopTrigger", RED},
         {"InstantCountTrigger", GREEN},
         {"OnDeathTrigger", GREEN},
@@ -153,7 +154,10 @@ namespace constants {
         unordered_set<int> triggers;
         unordered_set<int> one_output_triggers;
         unordered_set<int> two_output_triggers;
+
         unordered_set<int> affectable_by_blockid_triggers;
+        unordered_set<int> affectable_by_timerid_triggers;
+        unordered_set<int> affectable_by_itemid_triggers;
     };
 
     const FlatSchemaDictionaries& parseFlatSchemaJSON() {
@@ -212,13 +216,18 @@ namespace constants {
             unordered_set<int> triggers = processJSONListToHashset<int>(json["triggers"]);
             unordered_set<int> one_output_triggers = processJSONListToHashset<int>(json["1_output_triggers"]);
             unordered_set<int> two_output_triggers = processJSONListToHashset<int>(json["2_output_triggers"]);
+
             unordered_set<int> affectable_by_blockid_triggers = processJSONListToHashset<int>(json["affectable_by_blockid"]);
+            unordered_set<int> affectable_by_timerid_triggers = processJSONListToHashset<int>(json["affectable_by_timerid"]);
+            unordered_set<int> affectable_by_itemid_triggers = processJSONListToHashset<int>(json["affectable_by_itemid"]);
 
             return TriggerIDSets{
                 triggers,
                 one_output_triggers,
                 two_output_triggers,
-                affectable_by_blockid_triggers
+                affectable_by_blockid_triggers,
+                affectable_by_timerid_triggers,
+                affectable_by_itemid_triggers
             };
 
         }();
