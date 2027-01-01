@@ -66,13 +66,19 @@ unordered_set<int> getBlockIDOfCollisionTrigger(GameObject* obj){
 
 }
 
-
-
 enum Location{
     top,
     middle,
     bottom
 };
+
+enum IDType{
+    GROUP,
+    BLOCK,
+    ITEM, 
+    TIMER
+};
+
 
 struct Link{
     Ref<GameObject> source;
@@ -460,7 +466,28 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
 class $modify(MyEditorUI, EditorUI) {
 
-    
+    struct Fields {
+        bool touching = false;
+        bool dragging = false;
+    };
+
+    bool ccTouchBegan(CCTouch* touch, CCEvent* event) {
+        bool result = EditorUI::ccTouchBegan(touch, event);
+        if (result) m_fields->touching = true;
+        return result;
+    }
+
+    void ccTouchEnded(CCTouch* touch, CCEvent* event) {
+        EditorUI::ccTouchEnded(touch, event);
+        m_fields->touching = false;
+        m_fields->dragging = false;
+    }
+
+    void ccTouchCancelled(CCTouch* touch, CCEvent* event) {
+        EditorUI::ccTouchCancelled(touch, event);
+        m_fields->touching = false;
+        m_fields->dragging = false;
+    }
 
     bool init(LevelEditorLayer* editorLayer) {
 
@@ -629,6 +656,15 @@ class $modify(MyEditorUI, EditorUI) {
             }   
         }
         
+    }
+
+    void moveObject(GameObject* obj, CCPoint offset) {
+        EditorUI::moveObject(obj, offset);
+        if (!m_fields->touching) return;
+
+        m_fields->dragging = true;
+        auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
+        editor->drawLinks(editor->m_fields->links);
     }
 
     void processSelectedObjects(CCArray* selected){
