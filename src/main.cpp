@@ -262,85 +262,85 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         
     }
 
-    array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
+    // array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
 
-        //TODO: ammend this method to add blockId, timerID and itemID
+    //     //TODO: ammend this method to add blockId, timerID and itemID
 
-        // log::info("trigger oid: {}", trigger->m_objectID);
+    //     // log::info("trigger oid: {}", trigger->m_objectID);
 
-        array<vector<ObjIDLoc>, 4> result;
+    //     array<vector<ObjIDLoc>, 4> result;
 
-        if (!isObjectTrigger(trigger)) return result;
+    //     if (!isObjectTrigger(trigger)) return result;
 
-        auto& dictionaries = parseFlatSchemaJSON();
-        auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+    //     auto& dictionaries = parseFlatSchemaJSON();
+    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
+    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
-        const auto& triggerIDSets = parseTriggerIDJSON();
-        const auto& triggers = triggerIDSets.triggers;
-        const auto& one_output_triggers = triggerIDSets.one_output_triggers;
-        const auto& two_output_triggers = triggerIDSets.two_output_triggers;
-        const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
+    //     const auto& triggerIDSets = parseTriggerIDJSON();
+    //     const auto& triggers = triggerIDSets.triggers;
+    //     const auto& one_output_triggers = triggerIDSets.one_output_triggers;
+    //     const auto& two_output_triggers = triggerIDSets.two_output_triggers;
+    //     const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
 
-        // log::info("ID_TO_TRIGGER_NAME_DICT: {}", ID_TO_TRIGGER_NAME_DICT);
+    //     // log::info("ID_TO_TRIGGER_NAME_DICT: {}", ID_TO_TRIGGER_NAME_DICT);
 
-        std::string oid_key = to_string(trigger->m_objectID); 
+    //     std::string oid_key = to_string(trigger->m_objectID); 
 
-        std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
-        if (triggerName == "unknown"){
-            log::error("error, trigger name is unknown");
-        }
+    //     std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
+    //     if (triggerName == "unknown"){
+    //         log::error("error, trigger name is unknown");
+    //     }
 
-        auto const& fields = TRIGGER_INFO_DICT[triggerName];
+    //     auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
-        // handle special case: Advanced Random Trigger
-        if (triggerName == "AdvancedRandomTrigger"){
-            auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
+    //     // handle special case: Advanced Random Trigger
+    //     if (triggerName == "AdvancedRandomTrigger"){
+    //         auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
 
-            for (auto const& entry : advRandomTrigger->m_chanceObjects) {
+    //         for (auto const& entry : advRandomTrigger->m_chanceObjects) {
 
-                int groupID = entry.m_groupID;
-                auto objects = getObjectsWithID(groupID, GROUP);
+    //             int groupID = entry.m_groupID;
+    //             auto objects = getObjectsWithID(groupID, GROUP);
 
-                for (auto obj : objects){
-                    result[0].push_back({obj, groupID, middle});
-                }
-            }
-        }
-        // Handle the rest of the triggers
-        else{
+    //             for (auto obj : objects){
+    //                 result[0].push_back({obj, groupID, middle});
+    //             }
+    //         }
+    //     }
+    //     // Handle the rest of the triggers
+    //     else{
 
-            vector<int> affectedProperties;
+    //         vector<int> affectedProperties;
 
-            for (auto& field : fields["fields"]){
-                auto type = field["type"].asString();
+    //         for (auto& field : fields["fields"]){
+    //             auto type = field["type"].asString();
 
-                if (type.ok() && 
-                    (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
-                        type.unwrap() == "GroupID")) {
+    //             if (type.ok() && 
+    //                 (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
+    //                     type.unwrap() == "GroupID")) {
 
-                    auto id = field["id"].asInt();
+    //                 auto id = field["id"].asInt();
 
-                    if (id.ok()) {
-                        affectedProperties.push_back(id.unwrap());
-                    }
-                }
-            }
+    //                 if (id.ok()) {
+    //                     affectedProperties.push_back(id.unwrap());
+    //                 }
+    //             }
+    //         }
 
-            auto propertyMap = getTriggerPropertyMap(trigger);
+    //         auto propertyMap = getTriggerPropertyMap(trigger);
 
-            for (auto property : affectedProperties){
-                int groupID = propertyMap[property];
-                auto objects = getObjectsWithID(groupID, GROUP);
+    //         for (auto property : affectedProperties){
+    //             int groupID = propertyMap[property];
+    //             auto objects = getObjectsWithID(groupID, GROUP);
 
-                for (auto obj : objects){
-                    result[0].push_back({obj, groupID, middle});
-                }
-            }
-        }
+    //             for (auto obj : objects){
+    //                 result[0].push_back({obj, groupID, middle});
+    //             }
+    //         }
+    //     }
 
-        return result;
-    }
+    //     return result;
+    // }
 
     array<vector<IDLocPair>, 4> getIDsAffectedByTrigger(GameObject* trigger){
      
@@ -425,7 +425,8 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
             if (!isObjectTrigger(obj)) continue;
 
-            auto IDsAffectedByTrigger = getObjectsAffectedByTrigger(obj);
+
+            auto IDsAffectedByTrigger = getIDsAffectedByTrigger(obj);
 
             for (int idType = 0; idType < 4; idType++){
      
@@ -535,68 +536,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
 
-    // void removeDeadCircles() {
-    //     int count = m_objects->count();
-    //     if (count == m_fields->lastCount) return;  // nothing added or removed
-    //     m_fields->lastCount = count;
-
-    //     std::unordered_set<GameObject*> present;
-    //     for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
-    //         present.insert(obj);
-    //     }
-
-    //     std::erase_if(m_fields->circles, [&](auto& pair) {
-    //         if (present.contains(pair.first)) return false;
-    //         pair.second->removeFromParent();
-    //         return true;
-    //     });
-    // }
-
-    /** adds a circle next to the given gameObject */
-    // void addCircle(GameObject* obj, int numOutputs=1) {
-
-    //     if (!obj || m_fields->circles.contains(obj)) return;
-
-    //     auto holder = CCNode::create();
-    //     auto circle = CCDrawNode::create();
-
-    //     float CIRCLE_RADIUS = Mod::get()->getSettingValue<float>("interface-circle-radius");
-
-    //     if (CIRCLE_RADIUS == 0) return;
-
-    //     auto& sets = parseTriggerIDJSON();
-    //     auto& triggers = sets.triggers;
-    //     auto& one_output_triggers = sets.one_output_triggers;
-    //     auto& two_output_triggers = sets.two_output_triggers;
-
-    //     int OID = obj->m_objectID;
-
-    //     if (!triggers.contains(OID)) return;
-
-    //     if (one_output_triggers.contains(OID)){
-    //         circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-    //         circle->drawCircle(RIGHT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-    //     }
-    //     else if (two_output_triggers.contains(OID)){
-    //         circle->drawCircle(LEFT_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-    //         circle->drawCircle(RIGHT_UP_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-    //         circle->drawCircle(RIGHT_DOWN_CIRCLE_POS, CIRCLE_RADIUS, WHITE, 0.5f, BLACK, 10);
-    //     }
-
-
-    //     holder->addChild(circle);
-
-    //     m_objectLayer->addChild(holder, 1000);
-    //     m_fields->circles[obj] = holder;
-    // }
-
-    bool needsCircle(GameObject* obj) {
-        for (auto const& [name, id] : OBJ_IDS_DICT) {
-            if (obj->m_objectID == id) return true;
-        }
-        return false;
-    }
-
     array<vector<int>, 4> getIDsFromObject(GameObject* obj){
         
         array<vector<int>, 4> result;
@@ -627,9 +566,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         handleObjectDeletion(object);
         handleObjectAddition(object);
 
-        // unordered_map<GameObject*, int> x;
-        // log::info("triggerToIDMap: {}", m_fields->triggerToIDMap);
-        // log::info("triggerToIDMap: {}", dumpTriggerMap());
     }
 
     
@@ -697,29 +633,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return counter->m_itemID;
     }
 
-    // void syncCircles() {
-    //     int count = m_objects->count();
-    //     if (count == m_fields->lastCount) return;
-    //     m_fields->lastCount = count;
-
-    //     auto& dictionaries = parseFlatSchemaJSON();
-    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
-
-    //     std::unordered_set<GameObject*> found;
-    //     for (auto obj : CCArrayExt<GameObject*>(m_objects)) {
-    //         if (!this->isObjectTrigger(obj)) continue;
-
-    //         found.insert(obj);
-    //         // this->addCircle(obj);  // does nothing if it already has one
-    //     }
-
-    //     std::erase_if(m_fields->circles, [&](auto& pair) {
-    //         if (found.contains(pair.first)) return false;
-    //         pair.second->removeFromParent();
-    //         return true;
-    //     });
-    // }
 
     void syncCircles() {
         int count = m_objects->count();
@@ -732,21 +645,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
     }
 
-    // void updateCircles(float) {
-
-    //     // this->removeDeadCircles();
-    //     this->syncCircles();
-
-    //     for (auto& [obj, node] : m_fields->circles) {
-    //         node->setPosition(obj->getPosition());
-    //         // node->setRotationX(obj->getRotationX());
-    //         // node->setRotationY(obj->getRotationY());
-    //         // node->setScaleX(obj->getScaleX());
-    //         // node->setScaleY(obj->getScaleY());
-    //         // node->setSkewX(obj->getSkewX());
-    //         // node->setSkewY(obj->getSkewY());
-    //     }
-    // }
 
     void updateCircles(float) {
         syncCircles();
@@ -850,18 +748,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return result;
     }
 
-    /** Returns the target group ID of the move trigger */
-    int inspectMoveTrigger(GameObject* obj) {
-        
-        if (obj->m_objectID != OBJ_IDS_DICT.at("move")) return 0;
-
-        auto trigger = typeinfo_cast<EffectGameObject*>(obj);
-        if (!trigger) return 0;
-
-        int targetGID = trigger->m_targetGroupID;
-        return targetGID;
-    }
-
     /** returns a vector of objects belonging to the given groupID */
     vector<GameObject*> getObjectsInGroup(int GID) {
 
@@ -883,7 +769,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
 };
-
 
 
 class $modify(MyEditorUI, EditorUI) {
@@ -948,30 +833,6 @@ class $modify(MyEditorUI, EditorUI) {
 
     void reindexSelection(CCArray* selected) {
         auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
-
-        // unordered_set<GameObject*> present;
-        // for (auto obj : CCArrayExt<GameObject*>(editor->m_objects)) {
-        //     present.insert(obj);
-        // }
-
-        // unordered_set<GameObject*> toUpdate;
-        // for (auto const& obj : m_fields->lastSelected) {
-        //     toUpdate.insert(obj);
-        // }
-
-        // m_fields->lastSelected.clear();
-        // for (auto obj : CCArrayExt<GameObject*>(selected)) {
-        //     toUpdate.insert(obj);
-        //     m_fields->lastSelected.push_back(obj);
-        // }
-
-        // for (auto obj : toUpdate) {
-        //     if (present.contains(obj)){
-        //         editor->reindexObject(obj);
-        //         // log::info("reindexed {}", obj);
-        //     } 
-        //     else editor->handleObjectDeletion(obj); // deleted since last time
-        // }
 
         for (auto obj : CCArrayExt<GameObject*>(selected)) {
             editor->reindexObject(obj);
