@@ -19,7 +19,6 @@ using namespace constants;
 static bool s_buildingPreview = false;
 
 
-
 std::string getObjectInfo(GameObject* obj){
 
     int OID = obj->m_objectID;  // object type
@@ -155,6 +154,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         unordered_map<GameObject*, unordered_map<IDType, array<unordered_set<int>, 3>>> triggerToIDMap;
         array<unordered_map<int, unordered_set<ObjLocPair, ObjLocPairHash>>, 4> IDsToTriggers;
 
+        unordered_map<int, unordered_set<Ref<GameObject>>> blockIDToCollisionBlocks;
     };
 
     bool init(GJGameLevel* level, bool noUI) {
@@ -166,12 +166,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         auto allObj = getAllObjects();
 
-        for (auto obj : allObj){
-            // addCircle(obj, 1);
-
-        }
-
-        processEveryObject();
+        
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
@@ -206,6 +201,35 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return result;
     }
 
+    std::string dumpCollisionBlocks() {
+        std::string out = fmt::format(
+            "blockIDToCollisionBlocks: {} block IDs\n",
+            m_fields->blockIDToCollisionBlocks.size()
+        );
+
+        for (auto const& [blockID, objects] : m_fields->blockIDToCollisionBlocks) {
+            out += fmt::format("Block ID {} ({} objects)\n", blockID, objects.size());
+
+            for (auto const& ref : objects) {
+                GameObject* obj = ref.data();
+                if (!obj) {
+                    out += "  <null>\n";
+                    continue;
+                }
+
+                out += fmt::format(
+                    "  ptr={}, objectID={}, pos=({}, {})\n",
+                    fmt::ptr(obj),
+                    obj->m_objectID,
+                    obj->getPositionX(),
+                    obj->getPositionY()
+                );
+            }
+        }
+
+        return out;
+    }
+
     void handleObjectDeletion(GameObject* object){
 
         if (m_fields->triggerToIDMap.contains(object)){
@@ -225,12 +249,22 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
             m_fields->triggerToIDMap.erase(object);
         }
+
+        if (isObjectCollisionBlock(object)){
+            
+            for (const auto& pair : m_fields->blockIDToCollisionBlocks) {
+                auto blockID = pair.first;
+                
+                if (m_fields->blockIDToCollisionBlocks[blockID].contains(object)){
+                    m_fields->blockIDToCollisionBlocks[blockID].erase(object);
+                }
+            }
+        }
     }
 
     void handleObjectAddition(GameObject* object){
 
         auto affectedIDs = getIDsAffectedByTrigger(object);
-        // auto affectedObjects = getObjectsAffectedByTrigger(object);
 
         for (int idType = 0; idType < 4; idType++){
 
@@ -239,6 +273,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 m_fields->IDsToTriggers[idType][IDLocPair.id].insert({object, IDLocPair.location});
             }
         }
+
+        if (isObjectCollisionBlock(object)){
+            int blockID = getBlockID(object);
+            m_fields->blockIDToCollisionBlocks[blockID].insert(object);
+        }
+
     }
 
     void addSpecial(GameObject* object) {
@@ -262,90 +302,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         
     }
 
-    // array<vector<ObjIDLoc>, 4> getObjectsAffectedByTrigger(GameObject* trigger){
-
-    //     //TODO: ammend this method to add blockId, timerID and itemID
-
-    //     // log::info("trigger oid: {}", trigger->m_objectID);
-
-    //     array<vector<ObjIDLoc>, 4> result;
-
-    //     if (!isObjectTrigger(trigger)) return result;
-
-    //     auto& dictionaries = parseFlatSchemaJSON();
-    //     auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-    //     auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
-
-    //     const auto& triggerIDSets = parseTriggerIDJSON();
-    //     const auto& triggers = triggerIDSets.triggers;
-    //     const auto& one_output_triggers = triggerIDSets.one_output_triggers;
-    //     const auto& two_output_triggers = triggerIDSets.two_output_triggers;
-    //     const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
-
-    //     // log::info("ID_TO_TRIGGER_NAME_DICT: {}", ID_TO_TRIGGER_NAME_DICT);
-
-    //     std::string oid_key = to_string(trigger->m_objectID); 
-
-    //     std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
-    //     if (triggerName == "unknown"){
-    //         log::error("error, trigger name is unknown");
-    //     }
-
-    //     auto const& fields = TRIGGER_INFO_DICT[triggerName];
-
-    //     // handle special case: Advanced Random Trigger
-    //     if (triggerName == "AdvancedRandomTrigger"){
-    //         auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
-
-    //         for (auto const& entry : advRandomTrigger->m_chanceObjects) {
-
-    //             int groupID = entry.m_groupID;
-    //             auto objects = getObjectsWithID(groupID, GROUP);
-
-    //             for (auto obj : objects){
-    //                 result[0].push_back({obj, groupID, middle});
-    //             }
-    //         }
-    //     }
-    //     // Handle the rest of the triggers
-    //     else{
-
-    //         vector<int> affectedProperties;
-
-    //         for (auto& field : fields["fields"]){
-    //             auto type = field["type"].asString();
-
-    //             if (type.ok() && 
-    //                 (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
-    //                     type.unwrap() == "GroupID")) {
-
-    //                 auto id = field["id"].asInt();
-
-    //                 if (id.ok()) {
-    //                     affectedProperties.push_back(id.unwrap());
-    //                 }
-    //             }
-    //         }
-
-    //         auto propertyMap = getTriggerPropertyMap(trigger);
-
-    //         for (auto property : affectedProperties){
-    //             int groupID = propertyMap[property];
-    //             auto objects = getObjectsWithID(groupID, GROUP);
-
-    //             for (auto obj : objects){
-    //                 result[0].push_back({obj, groupID, middle});
-    //             }
-    //         }
-    //     }
-
-    //     return result;
-    // }
 
     array<vector<IDLocPair>, 4> getIDsAffectedByTrigger(GameObject* trigger){
      
         //TODO: ammend this method to add blockId, timerID and itemID
-        //TODO: this method should probably make getObjectsAffectedByTrigger redundant
 
         array<vector<IDLocPair>, 4> result;
 
@@ -358,7 +318,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         const auto& triggerIDSets = parseTriggerIDJSON();
         // const auto& triggers = triggerIDSets.triggers;
         // const auto& one_output_triggers = triggerIDSets.one_output_triggers;
-        // const auto& two_output_triggers = triggerIDSets.two_output_triggers;
+        const auto& two_output_triggers = triggerIDSets.two_output_triggers;
         // const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
 
         std::string oid_key = to_string(trigger->m_objectID); 
@@ -370,7 +330,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         auto const& fields = TRIGGER_INFO_DICT[triggerName];
 
-        
+
         // handle special case: Advanced Random Trigger
         if (triggerName == "AdvancedRandomTrigger"){
             auto advRandomTrigger = typeinfo_cast<ChanceTriggerGameObject*>(trigger);
@@ -380,8 +340,19 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 int groupID = entry.m_groupID;
                 // auto objects = getObjectsWithID(groupID, GROUP);
 
-                result[0].push_back({groupID, middle});
+                result[GROUP].push_back({groupID, middle});
             }
+        }
+        // handle 2-output triggers (e.g RandomTrigger)
+        else if (two_output_triggers.contains(trigger->m_objectID)){
+
+            auto propertyMap = getTriggerPropertyMap(trigger);
+
+            int id1 = propertyMap[ID1_PROPERTY];
+            int id2 = propertyMap[ID2_PROPERTY];
+
+            result[GROUP].push_back({id1, top});
+            result[GROUP].push_back({id2, bottom});
         }
         else{
 
@@ -406,8 +377,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
             for (auto property : affectedProperties){
                 int groupID = propertyMap[property];
-                result[0].push_back({groupID, middle});
+                result[GROUP].push_back({groupID, middle});
             }
+        }
+
+        for (int blockID : getBlockIDOfCollisionTrigger(trigger)) {
+            result[BLOCK].push_back({blockID, middle});
         }
 
         return result;
@@ -535,7 +510,6 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
     }
 
-
     array<vector<int>, 4> getIDsFromObject(GameObject* obj){
         
         array<vector<int>, 4> result;
@@ -566,9 +540,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         handleObjectDeletion(object);
         handleObjectAddition(object);
 
-    }
+        log::info("dumpCollisionBlocks: {}", dumpCollisionBlocks());
 
-    
+    }
 
     vector<GameObject*> getObjectsWithID(int id, IDType idType){
 
@@ -578,7 +552,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         if (idType == GROUP){
             result = getObjectsInGroup(id);
         }
-       
+        else if (idType == BLOCK){
+            for (auto& obj : m_fields->blockIDToCollisionBlocks[id]){
+                result.push_back(obj);
+            }
+        }
+        
         return result;
     }
 
@@ -631,6 +610,14 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto counter = static_cast<LabelGameObject*>(obj);
 
         return counter->m_itemID;
+    }
+
+    int getBlockID(GameObject* obj){
+
+        if (!isObjectCollisionBlock(obj)) return -1;
+        auto collisionBlock = static_cast<EffectGameObject*>(obj);
+
+        return collisionBlock->m_itemID;
     }
 
 
@@ -828,7 +815,7 @@ class $modify(MyEditorUI, EditorUI) {
 
     vector<int> getTwoOutputIDs(GameObject* obj, MyLevelEditorLayer* editor) {
         auto props = editor->getTriggerPropertyMap(obj);
-        return { props[51], props[71] };
+        return { props[ID1_PROPERTY], props[ID2_PROPERTY] };
     }
 
     void reindexSelection(CCArray* selected) {
@@ -853,6 +840,8 @@ class $modify(MyEditorUI, EditorUI) {
 
         reindexSelection(selected);
         processSelectObjects(selected);
+
+        
         
     }
 
@@ -880,7 +869,11 @@ class $modify(MyEditorUI, EditorUI) {
                                 affectedID, static_cast<IDType>(idType));
                         
                             for (auto affectedObj : affectedObjects){
-                                Link link = {obj, affectedObj, static_cast<Location>(location)};
+
+                                auto& source = (idType == BLOCK) ? affectedObj : obj;
+                                auto& dest = (idType == BLOCK) ? obj : affectedObj;
+
+                                Link link = {source, dest, static_cast<Location>(location)};
                                 editor->m_fields->links.push_back(link);
                             } 
                         }
@@ -903,7 +896,10 @@ class $modify(MyEditorUI, EditorUI) {
                         auto location = triggerLocationPair.location;
                         auto trigger = triggerLocationPair.obj;
 
-                        Link link = {trigger, obj, location};
+                        auto& source = (idType == BLOCK) ? obj : trigger;
+                        auto& dest = (idType == BLOCK) ? trigger : obj;
+
+                        Link link = {source, dest, location};
                         editor->m_fields->links.push_back(link);
                     }
                 }
