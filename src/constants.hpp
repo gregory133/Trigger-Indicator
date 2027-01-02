@@ -160,6 +160,7 @@ namespace constants {
         unordered_set<int> affectable_by_itemid_triggers;
 
         unordered_set<int> on_or_off_triggers;
+        unordered_set<int> secondary_target_triggers;
     };
 
     const FlatSchemaDictionaries& parseFlatSchemaJSON() {
@@ -224,6 +225,7 @@ namespace constants {
             unordered_set<int> affectable_by_itemid_triggers = processJSONListToHashset<int>(json["affectable_by_itemid"]);
 
             unordered_set<int> on_or_off_triggers = processJSONListToHashset<int>(json["on_or_off"]);
+            unordered_set<int> secondary_target_triggers = processJSONListToHashset<int>(json["secondary_target"]);
 
             return TriggerIDSets{
                 triggers,
@@ -232,7 +234,8 @@ namespace constants {
                 affectable_by_blockid_triggers,
                 affectable_by_timerid_triggers,
                 affectable_by_itemid_triggers,
-                on_or_off_triggers
+                on_or_off_triggers,
+                secondary_target_triggers
             };
 
         }();

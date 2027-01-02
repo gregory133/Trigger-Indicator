@@ -222,6 +222,46 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return (on_or_off_triggers.contains(obj->m_objectID)) || isCollectible(obj);
     }
 
+    bool hasSecondaryTarget(GameObject* obj){
+
+        if (!obj) return false;
+
+        const auto& triggerIDSets = parseTriggerIDJSON();
+        const auto& secondary_target_triggers = triggerIDSets.secondary_target_triggers;
+
+        return secondary_target_triggers.contains(obj->m_objectID);
+    }
+
+    bool isSecondaryTargetEnabled(GameObject* obj) {
+        if (!obj) return false;
+
+        switch (obj->m_objectID) {
+            case 1006: // Pulse: channel (0) or group (1)
+                return static_cast<EffectGameObject*>(obj)->m_pulseTargetType != 1;
+
+            case 1616: // Stop
+            case 3660: // Edit Advanced Follow
+            case 3661: // Retarget Advanced Follow
+                return static_cast<EffectGameObject*>(obj)->m_targetControlID;
+
+            case 3011: // Edit Area Move
+            case 3012: // Edit Area Rotate
+            case 3013: // Edit Area Scale
+            case 3014: // Edit Area Fade
+            case 3015: // Edit Area Tint
+                return static_cast<EnterEffectObject*>(obj)->m_useEffectID;
+
+            default:
+                return false;
+        }
+    }
+
+    bool property51IsGroup(GameObject* obj) {
+        if (!obj) return false;
+        bool secondary = isSecondaryTargetEnabled(obj);
+        return obj->m_objectID == 1006 ? secondary : !secondary;
+    }
+
     bool getOnOffStateOfTrigger(GameObject* obj){
         
         if (!isOnOffTrigger(obj)){
@@ -549,20 +589,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         auto& dictionaries = parseFlatSchemaJSON();
         auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
-        // auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
-
+ 
         const auto& triggerIDSets = parseTriggerIDJSON();
-        // // const auto& triggers = triggerIDSets.triggers;
-        // // const auto& one_output_triggers = triggerIDSets.one_output_triggers;
         const auto& two_output_triggers = triggerIDSets.two_output_triggers;
-        // // const auto& affectable_by_blockid_triggers = triggerIDSets.affectable_by_blockid_triggers;
-
-        // std::string oid_key = to_string(trigger->m_objectID); 
-
-        // std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
-        // if (triggerName == "unknown"){
-        //     log::error("error, trigger name is unknown");
-        // }
 
         auto triggerName = getObjectNameIfTrigger(trigger);
 
@@ -575,6 +604,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         if (isCollectible(trigger)){
             int itemID = getCollectiblePickupItemID(trigger);
             result[ITEM].push_back({itemID, middle});
+        }
+
+        if (hasSecondaryTarget(trigger) && isSecondaryTargetEnabled(trigger)){
+            return result;
         }
         // handle special case: Advanced Random Trigger
         if (triggerName == "AdvancedRandomTrigger"){
@@ -1124,6 +1157,9 @@ class $modify(MyEditorUI, EditorUI) {
 
         // loop over all selected objects
         for (auto obj : CCArrayExt<GameObject*>(selected)){
+
+            // // skip over triggers whose secondary target is enabled
+            // if (editor->hasSecondaryTarget(obj) && editor->isSecondaryTargetEnabled(obj)) continue;
 
             // process trigger to obj links
             if (editor->m_fields->triggerToIDMap.contains(obj)){
