@@ -1,15 +1,11 @@
-
-
-work on item and timer ids
-go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
 make toggle/stop etc change color properly
-make pickup trigger and item edit link to item id
+
+go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
 check if triggers listed as group or channel id etc behave
 handle groupOrcontrol id
 
 decide if gradient trigger should be added
 decide if stop area trigger should be added etc
-add support for group ids, item ids, timer id, block id etc
 test for bugs
 decide on whether to include sfxGroup id or unique id for edit sfx trigger 
 

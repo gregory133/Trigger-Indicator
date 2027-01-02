@@ -199,15 +199,64 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
         auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
-
         for (auto obj : getAllObjects()){
-            // log::info("id: {}", obj->m_objectID);
-            auto ItemAndTimerID = getItemAndTimerIDs(obj);
-            log::info("items: {}", ItemAndTimerID.items);
-            log::info("timers: {}", ItemAndTimerID.timers);
+            log::info("id: {}", obj->m_objectID);
         }
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
+        return true;
+    }
+
+    /** true if the given trigger is one that can "toggle" on/off other triggers */
+    bool isOnOffTrigger(GameObject* obj){
+        if (!obj) return false;
+
+        const auto& triggerIDSets = parseTriggerIDJSON();
+        const auto& on_or_off_triggers = triggerIDSets.on_or_off_triggers;
+
+        return (on_or_off_triggers.contains(obj->m_objectID));
+    }
+
+    bool getOnOffStateOfTrigger(GameObject* obj){
+        
+        if (!isOnOffTrigger(obj)){
+            log::error("error, trigger isnt on/off configurable");
+            return false;
+        } 
+
+        auto trigger = static_cast<EffectGameObject*>(obj);
+
+        switch (trigger->m_objectID) {
+            case 1049: // Toggle
+            case 1611: // Count
+            case 1811: // Instant Count
+            case 1812: // On Death
+            case 1815: // Collision
+            case 3643: // Toggle Block
+                return trigger->m_activateGroup;
+
+            case 1595: { // Touch
+                int mode = static_cast<int>(trigger->m_touchToggleMode);
+                if (mode == 1) return true;   // Toggle On
+                if (mode == 2) return false;  // Toggle Off
+                return true;
+            }
+            case 1616: { // Stop
+                auto control = typeinfo_cast<TriggerControlGameObject*>(trigger);
+                switch (control->m_customTriggerValue) {
+                    case GJActionCommand::Stop:   return false;
+                    case GJActionCommand::Pause:  return false;
+                    case GJActionCommand::Resume: return true;
+                    default:                      return true;
+                }
+            }
+        }
+
+        // Collectibles, only when set to toggle a group
+        if (trigger->m_collectibleIsToggleTrigger) {
+            return trigger->m_activateGroup;
+        }
+
         return true;
     }
 
@@ -538,7 +587,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
                 if (type.ok() && 
                     (type.unwrap() == "GroupOrControlID" || type.unwrap() == "ColorOrGroupID" ||
-                        type.unwrap() == "GroupID")) {
+                        type.unwrap() == "GroupID" || type.unwrap() == "GroupOrEffectID")) {
 
                     auto id = field["id"].asInt();
 
@@ -685,15 +734,15 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
                 }
             }
 
-            // std::string oid_key = to_string(link.source->m_objectID);
-
             cocos2d::ccColor4F linkColor = WHITE;
-            // std::string triggerName = ID_TO_TRIGGER_NAME_DICT[oid_key].asString().unwrapOr("unknown");
-
             std::string triggerName = getObjectNameIfTrigger(link.source);
 
             if (TRIGGER_COLORS.contains(triggerName)) 
                 linkColor = TRIGGER_COLORS.at(triggerName);
+
+            if (isOnOffTrigger(link.source)){
+                linkColor = getOnOffStateOfTrigger(link.source) ? GREEN : RED;
+            }
             
             m_fields->draw->drawSegment(
                 fromPos,

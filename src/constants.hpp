@@ -113,9 +113,9 @@ namespace constants {
         {"EditAreaFadeTrigger", CYAN},
         {"EditAreaTintTrigger", YELLOW},
         {"AdvancedFollowTrigger", CRIMSON},
-        {"TeleportTrigger", WHITE},
+        {"TeleportTrigger", CYAN},
         {"StopAreaTrigger", RED},
-        {"TeleportOrb", WHITE},
+        {"TeleportOrb", CYAN},
         {"KeyframeObject", WHITE},
         {"KeyframeAnimTrigger", GREEN},
         {"EndTrigger", GREEN},
@@ -158,6 +158,8 @@ namespace constants {
         unordered_set<int> affectable_by_blockid_triggers;
         unordered_set<int> affectable_by_timerid_triggers;
         unordered_set<int> affectable_by_itemid_triggers;
+
+        unordered_set<int> on_or_off_triggers;
     };
 
     const FlatSchemaDictionaries& parseFlatSchemaJSON() {
@@ -221,13 +223,16 @@ namespace constants {
             unordered_set<int> affectable_by_timerid_triggers = processJSONListToHashset<int>(json["affectable_by_timerid"]);
             unordered_set<int> affectable_by_itemid_triggers = processJSONListToHashset<int>(json["affectable_by_itemid"]);
 
+            unordered_set<int> on_or_off_triggers = processJSONListToHashset<int>(json["on_or_off"]);
+
             return TriggerIDSets{
                 triggers,
                 one_output_triggers,
                 two_output_triggers,
                 affectable_by_blockid_triggers,
                 affectable_by_timerid_triggers,
-                affectable_by_itemid_triggers
+                affectable_by_itemid_triggers,
+                on_or_off_triggers
             };
 
         }();
