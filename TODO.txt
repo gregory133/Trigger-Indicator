@@ -1,3 +1,5 @@
+get rid of getSaveString in getTriggerPropertyMap by precomputing relevant properties and storing them in map
+
 test for bugs
 
 -----------------

@@ -128,7 +128,29 @@ struct Link{
     Ref<GameObject> source;
     Ref<GameObject> dest;
     Location sourceLocation = middle;
+
+    bool operator==(const Link& other) const {
+        return source.data() == other.source.data()
+            && dest.data() == other.dest.data()
+            && sourceLocation == other.sourceLocation;
+    }
 };
+
+struct LinkHash {
+    size_t operator()(const Link& link) const {
+        size_t seed = std::hash<GameObject*>{}(link.source.data());
+
+        auto combine = [&seed](size_t value) {
+            seed ^= value + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+        };
+
+        combine(std::hash<GameObject*>{}(link.dest.data()));
+        combine(std::hash<int>{}(static_cast<int>(link.sourceLocation)));
+
+        return seed;
+    }
+};
+
 
 struct ObjLocPair{
     GameObject* obj;
@@ -177,7 +199,7 @@ struct ObjIDLocHash {
 class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
     struct Fields {
-        vector<Link> links; 
+        unordered_set<Link, LinkHash> links; 
         Ref<CCDrawNode> draw;
         // unordered_map<GameObject*, Ref<CCNode>> circles;
         Ref<CCDrawNode> circleDraw;
@@ -747,12 +769,12 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return propertyMap;
     }
 
-    void drawLinks(std::vector<Link> const& links) {
+    void drawLinks(std::unordered_set<Link, LinkHash> const& links) {
 
         if (!Mod::get()->getSettingValue<bool>("enable")) return;
 
-        auto& dictionaries = parseFlatSchemaJSON();
-        auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
+        // auto& dictionaries = parseFlatSchemaJSON();
+        // auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
         if (!m_fields->draw) {
             m_fields->draw = CCDrawNode::create();
@@ -762,9 +784,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         m_fields->draw->clear();
 
-        // float pixelsPerUnit = CCEGLView::get()->getScaleY() * m_objectLayer->getScale();
         int lineThicknessSettings = Mod::get()->getSettingValue<int>("line-thickness");
         const float lineThicknessRegulator = 0.2f;
+
+        // log::info("num of links: {}", links.size());
 
         for (auto const& link : links) {
             if (!link.source || !link.dest) continue;
@@ -839,6 +862,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
     }
 
     void reindexObject(GameObject* object) {
+
+        // log::info("rein")
+
         handleObjectDeletion(object);
         handleObjectAddition(object);
 
@@ -1109,7 +1135,17 @@ class $modify(MyEditorUI, EditorUI) {
 
         m_fields->dragging = true;
         auto editor = static_cast<MyLevelEditorLayer*>(m_editorLayer);
-        editor->drawLinks(editor->m_fields->links);
+
+        const int MAX_NUM_LINKS_THRESHOLD = 1000;
+        log::info("num links: {}", editor->m_fields->links.size());
+
+        if (editor->m_fields->links.size() <= MAX_NUM_LINKS_THRESHOLD){
+            editor->drawLinks(editor->m_fields->links);
+        }
+        else{
+            editor->m_fields->draw->clear();
+        }
+        
     }
 
     bool init(LevelEditorLayer* editorLayer) {
@@ -1190,7 +1226,7 @@ class $modify(MyEditorUI, EditorUI) {
                                 auto& dest = swap ? obj : affectedObj;                 
 
                                 Link link = {source, dest, static_cast<Location>(location)};
-                                editor->m_fields->links.push_back(link);
+                                editor->m_fields->links.insert(link);
                             } 
                         }
                     }
@@ -1224,11 +1260,18 @@ class $modify(MyEditorUI, EditorUI) {
                         auto& dest = swap ? trigger : obj;
 
                         Link link = {source, dest, location};
-                        editor->m_fields->links.push_back(link);
+                        editor->m_fields->links.insert(link);
                     }
                 }
             }
         }
+
+        auto& links = editor->m_fields->links;
+        std::unordered_set<Link, LinkHash> seen;
+
+        std::erase_if(links, [&seen](Link const& link) {
+            return !seen.insert(link).second; // true if already seen
+        });
 
         editor->drawLinks(editor->m_fields->links);
     }
