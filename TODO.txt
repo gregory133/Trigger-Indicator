@@ -1,8 +1,8 @@
-make toggle/stop etc change color properly
-
 go through each trigger and check for things like groupid/channelid pulse trigger and make it correct
+
 check if triggers listed as group or channel id etc behave
 handle groupOrcontrol id
+fix pulse trigger color or groupid
 
 decide if gradient trigger should be added
 decide if stop area trigger should be added etc

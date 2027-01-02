@@ -207,6 +207,11 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         return true;
     }
 
+
+    bool isCollectible(GameObject* obj) {
+        return obj && obj->m_objectType == GameObjectType::Collectible;
+    }
+
     /** true if the given trigger is one that can "toggle" on/off other triggers */
     bool isOnOffTrigger(GameObject* obj){
         if (!obj) return false;
@@ -214,7 +219,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         const auto& triggerIDSets = parseTriggerIDJSON();
         const auto& on_or_off_triggers = triggerIDSets.on_or_off_triggers;
 
-        return (on_or_off_triggers.contains(obj->m_objectID));
+        return (on_or_off_triggers.contains(obj->m_objectID)) || isCollectible(obj);
     }
 
     bool getOnOffStateOfTrigger(GameObject* obj){
@@ -503,6 +508,18 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         }
     }
 
+    int getCollectiblePickupItemID(GameObject* obj){
+
+        if (!obj || obj->m_objectType != GameObjectType::Collectible) return 0;
+
+        auto effect = typeinfo_cast<EffectGameObject*>(obj);
+        if (!effect || !effect->m_collectibleIsPickupItem)
+            return 0;
+
+        return effect->m_itemID;
+
+    }
+
     void addSpecial(GameObject* object) {
         
         LevelEditorLayer::addSpecial(object);
@@ -553,6 +570,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         if (triggerName == "PickupTrigger"){
             int itemID = static_cast<EffectGameObject*>(trigger)->m_itemID;
+            result[ITEM].push_back({itemID, middle});
+        }
+        if (isCollectible(trigger)){
+            int itemID = getCollectiblePickupItemID(trigger);
             result[ITEM].push_back({itemID, middle});
         }
         // handle special case: Advanced Random Trigger
@@ -743,6 +764,10 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
             if (isOnOffTrigger(link.source)){
                 linkColor = getOnOffStateOfTrigger(link.source) ? GREEN : RED;
             }
+            if (isCollectible(link.source) && getCollectiblePickupItemID(link.source) != 0 
+                && isCounterItem(link.dest)){
+                linkColor = ORANGE;
+            }
             
             m_fields->draw->drawSegment(
                 fromPos,
@@ -820,7 +845,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto& sets = parseTriggerIDJSON();
         auto& triggers = sets.triggers;
 
-        return triggers.contains(obj->m_objectID);
+        return triggers.contains(obj->m_objectID) || isCollectible(obj);
 
     }
 
@@ -1090,9 +1115,6 @@ class $modify(MyEditorUI, EditorUI) {
 
         reindexSelection(selected);
         processSelectObjects(selected);
-
-        
-        
     }
 
     void processSelectObjects(CCArray* selected) {
@@ -1124,6 +1146,9 @@ class $modify(MyEditorUI, EditorUI) {
                                 if (editor->getObjectNameIfTrigger(obj) == "PickupTrigger"){
                                     swap = false;
                                 }
+                                if (editor->isCollectible(obj) && editor->getCollectiblePickupItemID(obj) != 0){
+                                    swap = false;
+                                }
 
                                 auto& source = swap ? affectedObj : obj;
                                 auto& dest = swap ? obj : affectedObj;                 
@@ -1153,6 +1178,9 @@ class $modify(MyEditorUI, EditorUI) {
 
                         bool swap = !(idType == GROUP);
                         if (editor->getObjectNameIfTrigger(trigger) == "PickupTrigger"){
+                            swap = false;
+                        }
+                        if (editor->isCollectible(trigger) && editor->getCollectiblePickupItemID(trigger) != 0){
                             swap = false;
                         }
 
