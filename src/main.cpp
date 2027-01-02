@@ -199,9 +199,9 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         auto& TRIGGER_INFO_DICT = dictionaries.TRIGGER_INFO_DICT;
         auto& ID_TO_TRIGGER_NAME_DICT = dictionaries.ID_TO_TRIGGER_NAME_DICT;
 
-        for (auto obj : getAllObjects()){
-            log::info("id: {}", obj->m_objectID);
-        }
+        // for (auto obj : getAllObjects()){
+        //     log::info("id: {}", obj->m_objectID);
+        // }
 
         this->schedule(schedule_selector(MyLevelEditorLayer::updateCircles));
         return true;
@@ -599,11 +599,11 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
 
         if (triggerName == "PickupTrigger"){
             int itemID = static_cast<EffectGameObject*>(trigger)->m_itemID;
-            result[ITEM].push_back({itemID, middle});
+            if (itemID > 0) result[ITEM].push_back({itemID, middle});
         }
         if (isCollectible(trigger)){
             int itemID = getCollectiblePickupItemID(trigger);
-            result[ITEM].push_back({itemID, middle});
+            if (itemID > 0) result[ITEM].push_back({itemID, middle});
         }
 
         if (hasSecondaryTarget(trigger) && isSecondaryTargetEnabled(trigger)){
@@ -843,7 +843,7 @@ class $modify(MyLevelEditorLayer, LevelEditorLayer) {
         handleObjectAddition(object);
 
         // log::info("dumpCollisionBlocks: {}", dumpCollisionBlocks());
-        log::info("dumpCounters: {}", dumpCounters());
+        // log::info("dumpCounters: {}", dumpCounters());
     }
 
     vector<GameObject*> getObjectsWithID(int id, IDType idType){
